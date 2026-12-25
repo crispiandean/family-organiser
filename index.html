@@ -242,8 +242,7 @@ function autoStatus(n){const td=today();const e=allEvents().filter(x=>x.who.incl
 function vTonight(){
   if(S.tonight.date!==today())S.tonight={date:today(),dinner:'',status:{}};
   return `<h2>Who's where tonight</h2><div class="people">${PEOPLE.map(p=>{const a=autoStatus(p.n);const s=S.tonight.status[p.n]??a.s;return `<div class="card pc" style="--pc:${p.c}"><b>${p.n}</b><span>${esc(a.d)}</span><button type="button" class="st" data-st="${p.n}" aria-label="${p.n} is ${LBL[s]}. Tap to change">${LBL[s]}</button></div>`}).join('')}</div>
-  <label for="dinner">What's for dinner</label><input id="dinner" value="${esc(S.tonight.dinner)}" placeholder="e.g. Tacos" autocomplete="off">
-  <p class="hint">The car roster comes in stage 2.</p>`;
+  <label for="dinner">What's for dinner</label><input id="dinner" value="${esc(S.tonight.dinner)}" placeholder="e.g. Tacos" autocomplete="off">`;
 }
 function vLists(){
   const o=S.shop.filter(x=>!x.d),d=S.shop.filter(x=>x.d);
