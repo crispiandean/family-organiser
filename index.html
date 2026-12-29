@@ -73,6 +73,9 @@ nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(
 .mini{font-size:12px;color:var(--soft)}
 .notecard{border-left:4px solid var(--pc,var(--accent))}
 .mealrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;cursor:pointer}
+.bar{height:8px;background:var(--line);border-radius:9px;margin:6px 0;overflow:hidden}.bar i{display:block;height:100%;background:#16a34a}
+.ptab{width:100%;border-collapse:collapse;font-size:14px}.ptab td,.ptab th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.plain{margin:0;padding-left:20px}.plain li{margin:6px 0}
 .mealrow .tm{width:86px;flex:none;font-size:13px;font-weight:600;color:var(--soft)}
 nav a,nav button{min-height:48px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--soft);text-decoration:none;border:0;background:transparent;cursor:pointer}
 nav a[aria-current=page]{color:var(--accent);font-weight:700}
@@ -129,7 +132,7 @@ const nid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xx
 const hm=v=>v?String(v).slice(0,5):undefined;
 
 /* state */
-const S={me:null,isParent:false,email:'',areas:AREAS.slice(),tasks:[],events:[],shop:[],tonight:{date:today(),dinner:'',status:{}},requests:[],chores:[],choreDone:[],points:{},payouts:[],rate:10,recipes:[],meals:{},notes:[],loaded:false};
+const S={me:null,isParent:false,email:'',areas:AREAS.slice(),tasks:[],events:[],shop:[],tonight:{date:today(),dinner:'',status:{}},requests:[],chores:[],choreDone:[],points:{},payouts:[],rate:10,recipes:[],meals:{},notes:[],puppy:{},loaded:false};
 let phase='loading',authMode='in',authMsg='',joinMsg='';
 let view='day',filter='All',weekWho='Everyone',openSteps=new Set(),lastDel=null;
 
@@ -165,6 +168,7 @@ async function loadData(){
     q(sb.from('recipes').select('*').order('name')),
     q(sb.from('meals').select('*').gte('date',ymd(addDays(new Date(),-1)))),
     q(sb.from('notes').select('*').gte('created_at',addDays(new Date(),-14).toISOString()).order('created_at',{ascending:false}))]);
+  S.puppy=Object.fromEntries((await q(sb.from('puppy_ticks').select('*'))).map(x=>[x.item_id,x]));
   S.chores=ch;S.choreDone=cd;S.recipes=rc;S.meals=Object.fromEntries(ml.map(m=>[m.date,m]));S.notes=nt;
   const rate=st.find(x=>x.key==='points_per_dollar');S.rate=rate?+rate.value||10:10;
   await loadPoints();
@@ -297,7 +301,7 @@ function vTonight(){
 }
 function vLists(){
   const o=S.shop.filter(x=>!x.d),d=S.shop.filter(x=>x.d);
-  return `<h2>Links</h2><div class="list"><a class="card ev" style="text-decoration:none;color:inherit" href="https://claude.ai/artifact/3iFoXYsDDGMGQRkwyjBsAh" target="_blank" rel="noopener"><span class="dot" style="background:#16a34a" aria-hidden="true"></span><span class="ti">Puppy training<small>Westie training plan with tick boxes. Opens in Claude.</small></span><span aria-hidden="true">↗</span></a></div>
+  return `<h2>Links</h2><div class="list"><a class="card ev" style="text-decoration:none;color:inherit" href="#puppy"><span class="dot" style="background:#16a34a" aria-hidden="true"></span><span class="ti">Puppy training<small>${pupCount()} of ${PUP_IDS.length} ticked. Everyone can tick things off.</small></span><span aria-hidden="true">›</span></a></div>
   <h2>Noticeboard</h2><form class="addrow" id="noteF"><div style="flex:1"><label for="noteIn" style="margin-top:0">Leave a note for everyone</label><input id="noteIn" maxlength="280" placeholder="e.g. Home late tonight" autocomplete="off"></div><button class="btn">Post</button></form><div class="list" style="margin-top:10px">${S.notes.map(noteCard).join('')||'<p class="empty">No notes in the last two weeks.</p>'}</div>
   <h2>Shopping list</h2><form class="addrow" id="shopF"><div style="flex:1"><label for="shopIn" style="margin-top:0">Add an item</label><input id="shopIn" placeholder="e.g. Bread" autocomplete="off"></div><button class="btn">Add</button></form>
   <div class="list" style="margin-top:12px">${[...o,...d].map(x=>`<div class="row${x.d?' done':''}" style="--pc:var(--accent)"><button type="button" class="tick" data-shop="${x.id}" aria-label="${x.d?'Untick':'Tick off'} ${esc(x.t)}">${x.d?'✓':''}</button><span class="txt"><span class="t">${esc(x.t)}</span><br><span class="tag">${esc(x.by)}</span></span><button type="button" class="ghost" data-shopdel="${x.id}" aria-label="Remove ${esc(x.t)}">×</button></div>`).join('')||'<p class="empty">The list is empty.</p>'}</div>
@@ -316,6 +320,66 @@ function vJobs(){
   ${S.isParent?'<div class="btns"><button type="button" class="ghost" data-chedit="new">+ Add a chore</button></div>':''}
   <h2>Jobs with points</h2><div class="list">${pointJobs.length?pointJobs.map(t=>`<button type="button" class="card ev" data-edit="${t.id}"><span class="dot" style="background:${COL[t.who[0]]||'#888'}" aria-hidden="true"></span><span class="ti">${esc(t.t)}<small>${esc(t.who.join(' and '))} · +${t.points} pts</small></span></button>`).join(''):`<p class="empty">${S.isParent?'Add a job for the boys and give it points in the Points box.':'No jobs with points right now.'}</p>`}</div>`;
 }
+const PUP={
+weeks:[
+ {t:'Getting started at home',i:[['Name game: say their name, "Yes" and treat when they look at you (10 times a day)','Focus'],['Sit: hold a treat at their nose, move it slowly up and back, "Yes" the moment their bottom lands','Sit'],['Come: from 2 metres away indoors, say "Come" once, crouch and reward when they reach you','Come'],['Wear the collar or harness indoors, and let them trail a light lead while you watch','Lead'],['Put a mat down and reward every time they step on it or lie on it','Settle'],['Family has agreed the cue words on the cue sheet','Family']]},
+ {t:'Short holds and puppy ping-pong',i:[['Sit for 3 seconds, then "Free" to release','Sit'],['Sit before the food bowl goes down, at every meal','Sit'],['Puppy ping-pong: two family members a room apart take turns calling','Come'],['Walk 5 steps in the backyard with the lead loose, treat at your left leg','Lead'],['1 minute lying on the mat with a chew toy','Settle']]},
+ {t:'Less treat in the hand',i:[['Sit on a hand signal with no treat in that hand (treat comes from your pocket)','Sit'],['Come in the backyard from 5 metres','Come'],['Stop still when the lead goes tight, walk on when it goes slack (yard only)','Lead'],['3 minutes on the mat while the family eats dinner','Settle'],['Carry them out the front to watch cars, people and dogs from your arms, if not walking out yet','Social']]},
+ {t:'First walks out',i:[['Sit at the front door before it opens','Sit'],['Come away from a toy on the floor (big reward)','Come'],['First short walks on a quiet street, a few minutes at a time, once the vet has cleared them','Lead'],['Settle on the mat while the TV is on','Settle']]},
+ {t:'A little more distraction',i:[['Sit for 10 seconds while you take one step back','Sit'],['Come in the backyard with something going on (someone else playing, a ball rolling)','Come'],['Come on a long line (5 to 10 metres) in a quiet park','Come'],['Walk past one distraction, like a parked bike or a person, with the lead loose','Lead'],['Settle on a mat at a friend\u2019s place or the back deck','Settle']]},
+ {t:'Out in the world',i:[['Sit when a visitor arrives, before they say hello','Sit'],['Come on the long line while they are sniffing something','Come'],['Pass another dog at a distance, treating as they look at you','Lead'],['Settle for 10 minutes while you sit and have a coffee','Settle']]},
+ {t:'Real-life practice',i:[['Sit anywhere: kerbside, at the park, in the shop doorway','Sit'],['One "jackpot" recall a day: a handful of treats in a row for a brilliant come','Come'],['A 15-minute walk with mostly loose lead','Lead'],['Settle while someone walks around the room','Settle']]},
+ {t:'Check-up week',i:[['Sit on the first ask, in three different places','Sit'],['Come on the first call in the backyard, 8 times out of 10','Come'],['A full walk round the block with short sniff breaks as rewards','Lead'],['Settle on the mat for 15 minutes','Settle'],['Pick the next thing to teach (stay, drop it, leave it)','Next']]}
+],
+social:[
+ ['People',['Someone in a hat, sunglasses or a helmet','Someone in a high-vis vest or uniform','A delivery driver at the door','Someone on a bike or skateboard','Someone with a walking stick or frame','Someone with a backpack or wheeling a suitcase','Children (calm, supervised meetings)']],
+ ['Dogs and other animals',['A calm, fully vaccinated adult dog','A play date with a friendly, vaccinated puppy','Seeing other dogs on a walk from a distance','A cat, or birds, from a calm distance']],
+ ['Sounds (start quiet and short)',['Vacuum cleaner and other appliances','Cars, trucks and motorbikes going past','Lawnmower or leaf blower','Doorbell and knocking','Other dogs barking','Thunder and fireworks, played quietly on a speaker first']],
+ ['Things and surfaces',['Umbrella opening','Boxes, bags and a flag or bin flapping in the wind','Grass, concrete, tiles, wood and carpet','Stairs, a ramp and a metal grate']],
+ ['Places and the car',['Getting in and out of the car, then short drives','A quiet park (carried, if not fully vaccinated yet)','Outside a shop or cafe','A visit to the vet just for treats and a cuddle']],
+ ['Handling and grooming',['Touching ears, paws, mouth, eyes and tail','Brushing','Nail clipping, one nail at a time','A visit to a groomer\u2019s shop before their first full groom']],
+ ['Being alone',['One minute alone in the crate or puppy pen','Five minutes alone','Fifteen minutes alone while you\u2019re out of sight']]
+],
+cues:[['Yes','"That\u2019s right, treat coming"','Say it once, the instant they get it right, then treat'],['Sit','Bottom on the floor','Say it once, not "sit, sit, sit"'],['Come','Run to me, right now','Only ever good things after "Come". Never call them to tell them off, bath them or end fun'],['Let\u2019s go','Walk with me on a loose lead','Stop dead when the lead goes tight; walk on when it\u2019s loose'],['Settle','Lie down on your mat and relax','Calm praise only, so they stay relaxed'],['Free','You can get up now','Ends every sit and settle, so they learn to wait for it'],['Ah-ah','"Not that"','Said calmly, then show them what to do instead']],
+videos:[
+ ['Sit',[['Dogs Trust: teaching sit','https://www.dogstrust.org.uk/dog-advice/training/basics/sit-training']],[['First luring session with a puppy (1 min)','https://www.youtube.com/watch?v=jwQfW54Yh8s']]],
+ ['Come',[['RSPCA Australia: teaching recall','https://kb.rspca.org.au/knowledge-base/how-can-i-teach-my-dog-recall-to-come-when-called/']],[['Teach any puppy to come when called (3 min)','https://www.youtube.com/watch?v=rjd99MlmqqI'],['Fun recall game (3 min)','https://www.youtube.com/watch?v=aGD-LzcfI9w']]],
+ ['Lead walking',[['RSPCA Queensland: stop pulling on the lead','https://www.rspcaqld.org.au/blog/pet-care/how-to-stop-your-dog-pulling-the-lead']],[['Stop lead problems before they start (5 min)','https://www.youtube.com/watch?v=VwOMIbtoWkk'],['Lead pressure game for puppies (9 min)','https://www.youtube.com/watch?v=iKG89GVOJiM']]],
+ ['Settle',[['Dogs Trust: settle training','https://www.dogstrust.org.uk/dog-advice/training/basics/settle-training']],[['The calm settle for dogs and puppies (14 min)','https://www.youtube.com/watch?v=yr1olzgidMw']]]
+],
+routine:[['6:30am','Wake up, straight outside to the toilet spot'],['6:45am','Short training game (3 to 5 minutes) and play'],['7:00am','Breakfast, then outside to the toilet'],['7:30am','Nap in their crate or bed'],['9:30am','Toilet, play, then a short walk or socialising outing'],['10:30am','Nap'],['12:30pm','Lunch, then toilet'],['1:00pm','Training game, then quiet time with a chew toy'],['1:30pm','Nap'],['3:30pm','Toilet, then play and a training game with whoever is home'],['5:00pm','Short walk (once the vet says yes) or yard time'],['6:00pm','Dinner, then toilet'],['6:30 to 8:30pm','Family time: settle on the mat, short naps, toilet trips'],['9:00pm','Last toilet trip, then bed in the crate']],
+tips:[['Toilet times','take them out after waking, after eating or drinking, after play, and when they get excited (visitors arriving). Watch for sniffing, circling or squatting.'],['Reward on the spot','praise or treat within a few seconds of them finishing outside, not once you\u2019re back indoors. Use the same toilet word each time.'],['Accidents','say nothing, and clean the spot with a cleaner that has no ammonia so they don\u2019t come back to it.'],['Overnight','if they wake and cry, take them out quietly, then straight back to bed with no play.'],['Meals','three meals a day suits this age, dropping to two over the next couple of months. Ask your vet how much to feed.'],['The crate or bed','make it a quiet, comfy den. Never use it as a punishment, and practise short stretches alone there.'],['Sharing the jobs','a simple roster for the morning toilet trip, meals and the last toilet trip at night stops anyone doubling up or missing one.']],
+westie:[['Recall and prey drive','a Westie that spots a bird, lizard or cat may ignore "Come". Keep them on a lead or long line anywhere that isn\u2019t fully fenced, even once recall looks good at home.'],['Fences','they explore and test weak spots, so check the yard fence for gaps and digging spots.'],['Digging','it\u2019s instinct, not naughtiness. A sandpit or one "allowed" digging corner with buried toys works better than trying to stop it.'],['Barking','they can be barky, especially when excited. Reward quiet moments, and don\u2019t shout back, which sounds like joining in.'],['Short attention span','keep sessions to a few minutes and make them games.'],['Socialising','the main socialisation window is closing about now (the RSPCA puts it at roughly 2.5 to 14 weeks), so keep giving calm, good experiences.'],['Small mouth','use pea-sized treats and count them as part of the day\u2019s food.'],['Time alone','Westies can struggle when left alone for long stretches, so practise short absences.']],
+care:[['Brushing','a few times a week. Their thick coat mats quickly, especially on the face and legs.'],['Trims','Westies may need a groomer\u2019s trim as often as every six weeks.'],['Baths','only when they need one. Ask your vet which shampoo to use, as Westie skin reacts easily.'],['Sun','their white coat and pink skin mean the ears can burn. Keep them out of the strong Queensland midday sun.'],['Weight','keep them slim. Treats should be no more than 10% of what they eat in a day.']],
+health:['Skin allergies (itching, licking paws, red skin)','Ear problems','Dry eye, where the eye stops making enough tears','Kneecaps that slip out of place (luxating patella)','An inherited bone condition of the jaw','Legg-Perthes disease, which damages the hip joint','"Westie lung" (pulmonary fibrosis), a breathing problem'],
+schools:[
+ ['Paws In Progress Dog Training','https://pawsinprogressdogtraining.com.au/dog-training/puppy-paws-in-progress-course/','Bethania','8 to 20 weeks','Sun 10 Jan 2027 at 2pm, 4 lessons of 50 minutes, $180','Says it uses positive, force-free methods. Needs a vaccination certificate. Your puppy will be near the top of the age range, so check they\u2019ll take your puppy.',true],
+ ['Gold Coast Dog Obedience Training Club','https://www.goldcoastdogobedience.com.au/Puppy-Kindy','Southport (Ron Short Park)','Not stated','Puppy Kindy, Mondays 6:30pm, dates listed 11 and 25 Jan 2027. Fees not listed','A positive reinforcement club. It posted a summer closure notice on 3 Dec, so confirm January classes are on.'],
+ ['Pawsitive Coaching','https://www.pawsitivecoaching.com.au/','Coomera','Not stated','8-week group puppy classes. The last course shown has ended, with no new dates or price','Ask about the next intake.'],
+ ['Petbarn Puppy School','https://petbarn.com.au/services/puppy-school','Selected Petbarn stores','The page gives conflicting ages','4 one-hour classes, $129','Force-free. Use Petbarn\u2019s store finder to check which nearby store runs classes.']
+]};
+
+const PUP_IDS=[];PUP.weeks.forEach((w,wi)=>w.i.forEach((_,ii)=>PUP_IDS.push(`w${wi+1}-${ii+1}`)));PUP.social.forEach((g,gi)=>g[1].forEach((_,ii)=>PUP_IDS.push(`s${gi+1}-${ii+1}`)));
+const pupCount=()=>PUP_IDS.filter(i=>S.puppy[i]).length;
+let pupSec='plan';
+const PSECS=[['plan','8-week plan'],['social','Socialising'],['routine','Daily routine'],['cues','Cue sheet'],['videos','Videos'],['care','Westie care'],['school','Puppy school']];
+function pupRow(id,text,tag){const d=S.puppy[id];return `<div class="row${d?' done':''}" style="--pc:#16a34a"><button type="button" class="tick" data-pup="${id}" aria-label="${d?'Untick':'Tick off'}: ${esc(text)}">${d?'✓':''}</button><span class="txt"><span class="t">${esc(text)}</span><br>${tag?`<span class="tag">${esc(tag)}</span>`:''}${d&&d.done_by?`<span class="tag">Ticked by ${esc(d.done_by)}</span>`:''}</span></div>`}
+function pupGroup(title,ids,rows){const n=ids.filter(i=>S.puppy[i]).length;return `<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(title)}</b><span class="mini">${n===ids.length?'Done':n+' of '+ids.length}</span></div><div class="bar"><i style="width:${ids.length?n/ids.length*100:0}%"></i></div><div class="list" style="margin-top:8px">${rows}</div></div>`}
+const lab=a=>`<ul class="plain">${a.map(([b,x])=>`<li><b>${esc(b)}:</b> ${esc(x)}</li>`).join('')}</ul>`;
+function vPuppy(){
+  const n=pupCount(),wk=PUP.weeks.findIndex((w,wi)=>w.i.some((_,ii)=>!S.puppy[`w${wi+1}-${ii+1}`]));
+  let body='';
+  if(pupSec==='plan')body=`<p class="hint">Short sessions of 3 to 5 minutes, two or three times a day. Say "Yes" the instant they get it right, then treat. Tick each item once your puppy does it reliably; repeat a week if it's shaky.</p>`+PUP.weeks.map((w,wi)=>{const ids=w.i.map((_,ii)=>`w${wi+1}-${ii+1}`);return pupGroup(`Week ${wi+1}: ${w.t}`,ids,w.i.map(([x,g],ii)=>pupRow(ids[ii],x,g)).join(''))}).join('')+`<div class="card"><b>What's different for a Westie</b>${lab(PUP.westie)}</div><p class="hint">Walks in public start once your vet says the vaccinations are done. The RSPCA advises waiting at least 14 days after the last puppy vaccination.</p>`;
+  if(pupSec==='social')body=`<p class="hint">Tick each one off once your puppy has met it calmly a few times. One or two new things at a time, paired with treats or play. If they look worried, back off and try again another day from further away.</p>`+PUP.social.map(([g,items],gi)=>{const ids=items.map((_,ii)=>`s${gi+1}-${ii+1}`);return pupGroup(g,ids,items.map((x,ii)=>pupRow(ids[ii],x)).join(''))}).join('');
+  if(pupSec==='routine')body=`<p class="hint">A 4-month-old puppy needs 14 to 16 hours of sleep a day and a toilet trip after every sleep, meal and play. Move the times to fit the family, but keep them about the same each day.</p><div class="card"><table class="ptab"><tbody>${PUP.routine.map(([a,b])=>`<tr><td style="width:7.5em"><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('')}</tbody></table></div><h2>Toilet and sleep tips</h2><div class="card">${lab(PUP.tips)}</div>`;
+  if(pupSec==='cues')body=`<p class="hint">Everyone in the house uses the same words and the same rules, or the puppy gets mixed messages.</p><div class="list">${PUP.cues.map(([w,m,r])=>`<div class="card"><b>${esc(w)}</b> <span class="mini">${esc(m)}</span><div>${esc(r)}</div></div>`).join('')}</div><h2>House rules</h2><div class="card">${lab([['No jumping up','everyone turns away until all four paws are on the floor, then greets them.'],['Treat pots','keep a small pot of treats in two or three rooms so whoever is home can reward on the spot.'],['Everyone can train','a 3-minute sit or come game before school or after dinner adds up fast.']])}</div>`;
+  if(pupSec==='videos')body=`<p class="hint">A short guide from an animal charity and a video for each skill. The videos are by Kikopup (Emily Larlham), a reward-based trainer. They use American words: "leash" means lead.</p>`+PUP.videos.map(([s,r,v])=>`<div class="card" style="margin-bottom:10px"><b>${esc(s)}</b><ul class="plain">${r.map(([n,u])=>`<li>Read: <a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}${v.map(([n,u])=>`<li>Watch: <a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul></div>`).join('');
+  if(pupSec==='care')body=`<p class="hint">Westies need regular coat care and are prone to skin allergies. Check anything health-related with your vet.</p><div class="card">${lab(PUP.care)}</div><h2>Health problems the breed is prone to</h2><div class="card"><ul class="plain">${PUP.health.map(h=>`<li>${esc(h)}</li>`).join('')}</ul><p class="hint">If you see constant scratching, head shaking, sore eyes, limping or a swollen jaw, book a vet visit.</p></div>`;
+  if(pupSec==='school')body=`<p class="hint">Paws In Progress is the best fit, because its puppy course takes puppies up to 20 weeks and starts on Sunday 10 January 2027. Details come from each trainer's website on 29 December 2026. Nothing has been booked.</p>`+PUP.schools.map(s=>`<div class="card" style="margin-bottom:10px;${s[6]?'border:2px solid #16a34a':''}"><b><a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a></b><ul class="plain"><li><b>Where:</b> ${esc(s[2])}</li><li><b>Ages:</b> ${esc(s[3])}</li><li><b>Next course:</b> ${esc(s[4])}</li><li><b>Notes:</b> ${esc(s[5])}</li></ul></div>`).join('');
+  return `<p class="hint">${n} of ${PUP_IDS.length} ticked${wk<0?' · all 8 weeks done':` · working on week ${wk+1}`}</p><div class="bar"><i style="width:${n/PUP_IDS.length*100}%"></i></div>
+  <div class="chips" role="group" aria-label="Puppy sections" style="margin-top:10px">${PSECS.map(([k,l])=>`<button type="button" class="chip" data-psec="${k}" aria-pressed="${pupSec===k}">${l}</button>`).join('')}</div>${body}
+  <p class="hint" style="margin-top:16px">General guidance only; your vet knows your puppy best. <a href="https://claude.ai/artifact/3iFoXYsDDGMGQRkwyjBsAh" target="_blank" rel="noopener">The full plan with its sources</a> is also on Cris's Claude page.</p>`;
+}
 function vMeals(){
   const t0=new Date();const days=[...Array(7)].map((_,i)=>ymd(addDays(t0,i)));
   const rName=id=>(S.recipes.find(r=>r.id===id)||{}).name;
@@ -333,12 +397,12 @@ function render(){
     return;
   }
   b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;
-  $('title').textContent={day:dayWho()===S.me?`Hi, ${S.me}`:`${dayWho()}’s day`,week:'This week',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists'}[view];
+  $('title').textContent={day:dayWho()===S.me?`Hi, ${S.me}`:`${dayWho()}’s day`,week:'This week',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training'}[view];
   b.textContent=S.me+' ▾';b.style.setProperty('--pc',COL[S.me]);b.setAttribute('aria-label',`Signed in as ${S.me}. Account`);
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists}[view]();
+  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy}[view]();
 }
-function route(){const h=location.hash.slice(1);view=['day','week','tonight','jobs','meals','lists'].includes(h)?h:'day';render()}
+function route(){const h=location.hash.slice(1);view=['day','week','tonight','jobs','meals','lists','puppy'].includes(h)?h:'day';render()}
 addEventListener('hashchange',route);
 
 /* sign-in and joining */
@@ -354,7 +418,7 @@ $('view').addEventListener('submit',async e=>{
   if(e.target.id==='noteF'){e.preventDefault();const v=$('noteIn').value.trim();if(!v)return;const n={id:nid(),body:v.slice(0,280),by_person:S.me,created_at:new Date().toISOString()};S.notes.unshift(n);render();ins('notes',{id:n.id,body:n.body});return}
   if(e.target.id==='shopF'){e.preventDefault();const v=$('shopIn').value.trim();if(!v)return;const x={id:nid(),t:v,by:S.me,d:false};S.shop.unshift(x);render();$('shopIn').focus();ins('shopping',{id:x.id,item:v,added_by:S.me,done:false})}
 });
-async function signOut(){await sb.auth.signOut();dayAs=null;Object.assign(S,{me:null,isParent:false,tasks:[],events:[],shop:[],requests:[],chores:[],choreDone:[],points:{},recipes:[],meals:{},notes:[]});phase='auth';authMode='in';close();render()}
+async function signOut(){await sb.auth.signOut();dayAs=null;Object.assign(S,{me:null,isParent:false,tasks:[],events:[],shop:[],requests:[],chores:[],choreDone:[],points:{},recipes:[],meals:{},notes:[],puppy:{}});phase='auth';authMode='in';close();render()}
 
 /* sheets */
 let cur=null,draft=null;
@@ -571,6 +635,8 @@ $('view').addEventListener('click',async e=>{
   if(d.recipe){openRecipe(d.recipe);return}
   if(d.mealshop){const items=[];[...Array(7)].map((_,i)=>ymd(addDays(new Date(),i))).forEach(x=>{const m=S.meals[x];const r=m&&S.recipes.find(y=>y.id===m.recipe_id);if(r)items.push(...r.ingredients)});if(!items.length){toast('Pick recipes for this week’s dinners first.',false);return}addToShop(items);return}
   if(d.notedel){const i=S.notes.findIndex(x=>x.id===d.notedel);const [n]=S.notes.splice(i,1);render();del('notes',n.id);toast('Note removed.',false);return}
+  if(d.psec){pupSec=d.psec;render();return}
+  if(d.pup){const id=d.pup;if(S.puppy[id]){delete S.puppy[id];render();saveOp(()=>q(sb.from('puppy_ticks').delete().eq('item_id',id)))}else{S.puppy[id]={item_id:id,done_by:S.me};render();ins('puppy_ticks',{item_id:id})}return}
   if(d.dayas){dayAs=d.dayas===S.me?null:d.dayas;filter='All';render();return}
   if(d.f){filter=d.f;render();return}
   if(d.ww){weekWho=d.ww;render();return}
