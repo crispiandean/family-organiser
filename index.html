@@ -65,7 +65,7 @@ textarea{min-height:110px;resize:vertical}
 .ghost{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:transparent;padding:0 14px;cursor:pointer;font-weight:600}
 .danger{color:#c0352a;border-color:#e8b4ae}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(8px + env(safe-area-inset-bottom))}
-nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .fab{position:fixed;right:max(16px,calc(50% - 304px));bottom:calc(72px + env(safe-area-inset-bottom));min-height:52px;padding:0 20px;border-radius:26px;border:0;background:var(--accent);color:#fff;font-weight:700;font-size:16px;box-shadow:0 4px 12px #0003;cursor:pointer;z-index:8}
 .pts{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin:2px 4px 0 0;background:#16a34a;color:#fff}
 .money{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -76,8 +76,10 @@ nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(
 .bar{height:8px;background:var(--line);border-radius:9px;margin:6px 0;overflow:hidden}.bar i{display:block;height:100%;background:#16a34a}
 .ptab{width:100%;border-collapse:collapse;font-size:14px}.ptab td,.ptab th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .plain{margin:0;padding-left:20px}.plain li{margin:6px 0}
+.msg{max-width:85%;padding:8px 12px;border-radius:14px;background:var(--card);box-shadow:0 1px 2px #0000000f;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me{margin-left:auto;background:var(--accent);color:#fff}.msg.me a{color:#fff}.msgwho{font-size:12px;font-weight:600}
+.chatbar{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));background:var(--bg);padding:8px 16px;border-top:1px solid var(--line);z-index:7}.chatbar form{max-width:640px;margin:0 auto;display:flex;gap:8px}
 .mealrow .tm{width:86px;flex:none;font-size:13px;font-weight:600;color:var(--soft)}
-nav a,nav button{min-height:48px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--soft);text-decoration:none;border:0;background:transparent;cursor:pointer}
+nav a,nav button{min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;line-height:1.15;color:var(--soft);text-decoration:none;border:0;background:transparent;cursor:pointer}
 nav a[aria-current=page]{color:var(--accent);font-weight:700}
 nav button{color:var(--accent);font-weight:700}
 .sheet{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:9}
@@ -102,7 +104,7 @@ nav button{color:var(--accent);font-weight:700}
 <main id="view"></main>
 </div>
 <nav aria-label="Main"><div>
-<a href="#day" data-v="day">My day</a><a href="#week" data-v="week">Week</a><a href="#tonight" data-v="tonight">Tonight</a><a href="#jobs" data-v="jobs">Jobs</a><a href="#meals" data-v="meals">Meals</a><a href="#lists" data-v="lists">Lists</a>
+<a href="#day" data-v="day">My day</a><a href="#week" data-v="week">Week</a><a href="#tonight" data-v="tonight">Tonight</a><a href="#jobs" data-v="jobs">Jobs</a><a href="#meals" data-v="meals">Meals</a><a href="#lists" data-v="lists">Lists</a><a href="#chat" data-v="chat">Chat</a>
 </div></nav>
 <button type="button" class="fab" id="addBtn" aria-label="Add something">+ Add</button>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh"><form class="box" id="form"></form></div>
@@ -132,7 +134,7 @@ const nid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xx
 const hm=v=>v?String(v).slice(0,5):undefined;
 
 /* state */
-const S={me:null,isParent:false,email:'',areas:AREAS.slice(),tasks:[],events:[],shop:[],tonight:{date:today(),dinner:'',status:{}},requests:[],chores:[],choreDone:[],points:{},payouts:[],rate:10,recipes:[],meals:{},notes:[],puppy:{},loaded:false};
+const S={me:null,isParent:false,email:'',areas:AREAS.slice(),tasks:[],events:[],shop:[],tonight:{date:today(),dinner:'',status:{}},requests:[],chores:[],choreDone:[],points:{},payouts:[],rate:10,recipes:[],meals:{},notes:[],puppy:{},msgs:[],loaded:false};
 let phase='loading',authMode='in',authMsg='',joinMsg='';
 let view='day',filter='All',weekWho='Everyone',openSteps=new Set(),lastDel=null;
 
@@ -153,7 +155,7 @@ const putMeal=(date)=>{const m=S.meals[date];return saveOp(()=>q(m&&(m.title||m.
 async function loadPoints(){const r=await q(sb.rpc('points_summary'));S.points=Object.fromEntries((r||[]).map(x=>[x.person,{earned:x.earned,paid:x.paid,bal:x.earned-x.paid}]))}
 
 async function loadData(){
-  const from=ymd(addDays(new Date(),-1));
+  const from=ymd(new Date(new Date().getFullYear(),new Date().getMonth(),1));
   const [t,e,s,n]=await Promise.all([
     q(sb.from('tasks').select('*').order('created_at',{ascending:false})),
     q(sb.from('events').select('*').gte('date',from).order('date')),
@@ -168,6 +170,7 @@ async function loadData(){
     q(sb.from('recipes').select('*').order('name')),
     q(sb.from('meals').select('*').gte('date',ymd(addDays(new Date(),-1)))),
     q(sb.from('notes').select('*').gte('created_at',addDays(new Date(),-14).toISOString()).order('created_at',{ascending:false}))]);
+  S.msgs=(await q(sb.from('messages').select('*').order('created_at',{ascending:false}).limit(200))).reverse();
   S.puppy=Object.fromEntries((await q(sb.from('puppy_ticks').select('*'))).map(x=>[x.item_id,x]));
   S.chores=ch;S.choreDone=cd;S.recipes=rc;S.meals=Object.fromEntries(ml.map(m=>[m.date,m]));S.notes=nt;
   const rate=st.find(x=>x.key==='points_per_dollar');S.rate=rate?+rate.value||10:10;
@@ -185,7 +188,7 @@ async function boot(){
     const m=await q(sb.from('members').select('person,is_parent').eq('user_id',u.id).maybeSingle());
     if(!m){const r=await q(sb.from('join_requests').select('person').eq('user_id',u.id).maybeSingle());phase=r?'waiting':'join';if(r)joinMsg=r.person;render();return}
     S.me=m.person;S.isParent=m.is_parent;
-    await loadData();phase='app';render();
+    await loadData();phase='app';render();startChat();checkPush();
   }catch(e){showErr(e.message);phase='auth';render()}
 }
 async function reload(){if(phase!=='app')return;try{await loadData();const a=document.activeElement;if(!(a&&$('view').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))render()}catch(e){}}
@@ -276,21 +279,31 @@ function vDay(){
   const notes=S.notes.filter(n=>new Date(n.created_at)>addDays(new Date(),-3)).slice(0,3);
   const myBal=bal(V),pointsLine=(V==='Jaxon'||V==='Blake'||myBal)?`<p class="hint">${own?'You have':esc(V)+' has'} <b>${myBal} points</b> (${money(myBal)}). <a href="#jobs">See points</a></p>`:'';
   const picker=S.isParent?`<div class="chips" role="group" aria-label="Whose day">${[...new Set([S.me,'Jaxon','Blake'])].map(n=>`<button type="button" class="chip" data-dayas="${n}" aria-pressed="${V===n}">${n===S.me?'Me':n}</button>`).join('')}</div>${own?'':`<p class="hint">You're looking at ${esc(V)}'s day. Only ${esc(V)} can tick these off, so the points go to them. You can still tap a job to change it.</p>`}`:'';
-  return `${picker}${own?vRequests():''}${pointsLine}${notes.length?`<h2>Notes</h2><div class="list">${notes.map(noteCard).join('')}</div>`:''}<h2>Today</h2><div class="list">${evs.length?evs.map(e=>evRow(e)).join(''):'<p class="empty">Nothing booked today.</p>'}</div>
+  return `${picker}${own?vRequests()+pushCard():''}${pointsLine}${notes.length?`<h2>Notes</h2><div class="list">${notes.map(noteCard).join('')}</div>`:''}<h2>Today</h2><div class="list">${evs.length?evs.map(e=>evRow(e)).join(''):'<p class="empty">Nothing booked today.</p>'}</div>
   ${dues.length?`<h2>Due soon</h2><div class="list">${dues.map(e=>evRow(e)).join('')}</div>`:''}
   ${myChores.length?`<h2>${own?'My':esc(V)+'’s'} chores · ${myChores.filter(([c,i])=>!i.doneBy.includes(V)).length} to go</h2><div class="list">${myChores.map(([c,i])=>choreRow(c,i,V)).join('')}</div>`:''}
   <h2>${own?'My':esc(V)+'’s'} jobs · ${open.length} to go</h2>
   <div class="chips" role="group" aria-label="Filter jobs by area">${['All',...areas].filter(a=>a==='All'||cnt(a)).map(a=>`<button type="button" class="chip" data-f="${esc(a)}" aria-pressed="${filter===a}">${esc(a)}<b>${cnt(a)}</b></button>`).join('')}${done.length?`<button type="button" class="chip" data-f="Done" aria-pressed="${filter==='Done'}">Done<b>${done.length}</b></button>`:''}</div>
   <div class="list">${shown.length?groups.map(g=>`<div class="grp">${esc(g)}</div>`+shown.filter(t=>g==='Done'||(t.a||'Other')===g).sort(sortT).map(x=>taskRow(x,V)).join('')).join(''):'<p class="empty">Nothing here. Tap + Add to add a job.</p>'}</div>`;
 }
+let calRange='week',calMon=0,calDay=null;
+function dayBlock(d,keep,tasks,head){
+  const evs=allEvents().filter(e=>e.date===d&&keep(e)).sort((a,b)=>(a.kind==='due'?'0':a.start||'0').localeCompare(b.kind==='due'?'0':b.start||'0'));
+  const ts=tasks.filter(t=>t.due===d);
+  return `<h2>${head??`${d===today()?'Today, ':''}${esc(dayName(d))}`}</h2><div class="list">${evs.map(e=>evRow(e,true)).join('')}${ts.map(t=>`<button type="button" class="card ev due" data-edit="${t.id}"><span class="dot" style="background:${COL[t.who[0]]||'#888'}" aria-hidden="true"></span><span class="tm">Job due</span><span class="ti">${esc(t.t)}<small>${esc(t.who.join(' and '))}</small></span></button>`).join('')}${!evs.length&&!ts.length?'<p class="empty">Nothing on</p>':''}</div>`;
+}
 function vWeek(){
-  const t0=new Date();const days=[...Array(7)].map((_,i)=>ymd(addDays(t0,i)));
   const keep=e=>weekWho==='Everyone'||e.who.includes(weekWho);
   const tasks=S.tasks.filter(t=>t.due&&!t.d&&keep(t));
-  return `<div class="chips" role="group" aria-label="Show">${['Everyone',...PEOPLE.map(p=>p.n)].map(n=>`<button type="button" class="chip" data-ww="${n}" aria-pressed="${weekWho===n}">${n}</button>`).join('')}</div>`+days.map(d=>{
-    const evs=allEvents().filter(e=>e.date===d&&keep(e)).sort((a,b)=>(a.kind==='due'?'0':a.start||'0').localeCompare(b.kind==='due'?'0':b.start||'0'));
-    const ts=tasks.filter(t=>t.due===d);
-    return `<h2>${d===today()?'Today, ':''}${esc(dayName(d))}</h2><div class="list">${evs.map(e=>evRow(e,true)).join('')}${ts.map(t=>`<button type="button" class="card ev due" data-edit="${t.id}"><span class="dot" style="background:${COL[t.who[0]]||'#888'}" aria-hidden="true"></span><span class="tm">Job due</span><span class="ti">${esc(t.t)}<small>${esc(t.who.join(' and '))}</small></span></button>`).join('')}${!evs.length&&!ts.length?'<p class="empty">Nothing on</p>':''}</div>`}).join('');
+  const top=`<div class="chips" role="group" aria-label="How much to show">${[['week','Week'],['fortnight','Fortnight'],['month','Month']].map(([k,l])=>`<button type="button" class="chip" data-range="${k}" aria-pressed="${calRange===k}">${l}</button>`).join('')}</div><div class="chips" role="group" aria-label="Whose plans">${['Everyone',...PEOPLE.map(p=>p.n)].map(n=>`<button type="button" class="chip" data-ww="${n}" aria-pressed="${weekWho===n}">${n}</button>`).join('')}</div>`;
+  if(calRange!=='month'){const n=calRange==='week'?7:14;const t0=new Date();return top+[...Array(n)].map((_,i)=>dayBlock(ymd(addDays(t0,i)),keep,tasks)).join('')}
+  const now=new Date(),m0=new Date(now.getFullYear(),now.getMonth()+calMon,1),mLast=new Date(m0.getFullYear(),m0.getMonth()+1,0);
+  const lead=(m0.getDay()+6)%7,cells=[];for(let i=0;i<lead;i++)cells.push(null);for(let d=1;d<=mLast.getDate();d++)cells.push(ymd(new Date(m0.getFullYear(),m0.getMonth(),d)));
+  const sel=calDay&&calDay.slice(0,7)===ymd(m0).slice(0,7)?calDay:(calMon===0?today():ymd(m0));
+  const dots=d=>{const who=[...new Set([...allEvents().filter(e=>e.date===d&&keep(e)).map(e=>e.who[0]),...tasks.filter(t=>t.due===d).map(t=>t.who[0])])].slice(0,4);return who.map(w=>`<i style="display:inline-block;width:6px;height:6px;border-radius:3px;margin:0 1px;background:${COL[w]||'#888'}"></i>`).join('')};
+  const grid=`<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0"><button type="button" class="ghost" data-mon="-1" ${calMon<=0?'disabled':''} aria-label="Previous month">‹</button><b>${m0.toLocaleDateString('en-AU',{month:'long',year:'numeric'})}</b><button type="button" class="ghost" data-mon="1" ${calMon>=5?'disabled':''} aria-label="Next month">›</button></div>
+  <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center">${['M','T','W','T','F','S','S'].map(x=>`<span class="mini">${x}</span>`).join('')}${cells.map(d=>d?`<button type="button" data-mday="${d}" style="min-height:48px;border-radius:10px;border:${d===today()?'2px solid var(--accent)':'1.5px solid var(--line)'};background:${d===sel?'var(--ink)':'var(--card)'};color:${d===sel?'var(--bg)':'inherit'};cursor:pointer;padding:2px" aria-pressed="${d===sel}" aria-label="${esc(dayName(d))}"><div>${+d.slice(8)}</div><div style="line-height:6px;min-height:6px">${dots(d)}</div></button>`:'<span></span>').join('')}</div>`;
+  return top+grid+dayBlock(sel,keep,tasks);
 }
 const LBL=['Home','Working','Out'];
 function autoStatus(n){const td=today();const e=allEvents().filter(x=>x.who.includes(n)&&x.date===td&&x.kind!=='due'&&(x.end||x.start||'00')>='17');const w=e.find(x=>x.kind==='work');if(w)return{s:1,d:`Work ${t12(w.start)}${w.end?' to '+t12(w.end):''}`};const o=e[0];if(o)return{s:2,d:`${o.title}${o.start?' '+t12(o.start):''}`};return{s:0,d:'Nothing on tonight'}}
@@ -380,6 +393,39 @@ function vPuppy(){
   <div class="chips" role="group" aria-label="Puppy sections" style="margin-top:10px">${PSECS.map(([k,l])=>`<button type="button" class="chip" data-psec="${k}" aria-pressed="${pupSec===k}">${l}</button>`).join('')}</div>${body}
   <p class="hint" style="margin-top:16px">General guidance only; your vet knows your puppy best. <a href="https://claude.ai/artifact/3iFoXYsDDGMGQRkwyjBsAh" target="_blank" rel="noopener">The full plan with its sources</a> is also on Cris's Claude page.</p>`;
 }
+
+/* phone notifications */
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let pushState='unknown';
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(checkPush).catch(()=>{});
+async function checkPush(){try{if(!pushOK()){pushState='unsupported';return}if(Notification.permission==='denied'){pushState='blocked';return}const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();pushState=s?'on':'off';if(s&&phase==='app')saveSub(s).catch(()=>{})}catch(e){pushState='off'}finally{if(phase==='app'&&view==='day')render()}}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function saveSub(s){const j=s.toJSON();await sb.from('push_subs').delete().eq('endpoint',j.endpoint);const r=await sb.from('push_subs').insert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});if(r.error&&!/duplicate/.test(r.error.message))throw new Error(r.error.message)}
+async function pushOn(){
+  if(!pushOK()){toast(isIOS()&&!standalone()?'On iPhone, add the organiser to your home screen first, then open it from there.':'This browser can’t show notifications.',false);return}
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){pushState=perm==='denied'?'blocked':'off';render();toast('Notifications weren’t allowed on this phone.',false);return}
+  try{const key=await q(sb.rpc('push_public_key'));if(!key)throw new Error('no key yet');const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});await saveSub(s);pushState='on';render();toast('Notifications are on for this phone.',false)}
+  catch(e){toast('Couldn’t turn notifications on: '+e.message,false)}
+}
+async function pushOff(){try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s){await sb.from('push_subs').delete().eq('endpoint',s.endpoint);await s.unsubscribe()}pushState='off';render();toast('Notifications are off for this phone.',false)}catch(e){toast('Couldn’t turn them off: '+e.message,false)}}
+function pushCard(){
+  if(pushState==='on'||pushState==='unknown')return'';
+  if(pushState==='blocked')return '';
+  if(pushState==='unsupported')return isIOS()&&!standalone()?`<div class="card" style="margin-top:8px"><b>Get notifications on this iPhone</b><p class="hint">Tap the Share button, then <b>Add to Home Screen</b>. Open the organiser from your home screen and turn notifications on there. It needs iOS 16.4 or later.</p></div>`:'';
+  return `<div class="card" style="margin-top:8px"><b>Get a ping on this phone</b><p class="hint">When a job is handed to you, a note or chat message comes in, or a chore is due that evening.</p><button type="button" class="btn" data-pushon="1" style="margin-top:8px">Turn on notifications</button></div>`;
+}
+/* family chat */
+let chatSub=null;
+function startChat(){if(chatSub)return;chatSub=sb.channel('family-chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{const m=p.new;if(!S.msgs.some(x=>x.id===m.id)){S.msgs.push(m);if(view==='chat'){render();scrollChat()}}}).on('postgres_changes',{event:'DELETE',schema:'public',table:'messages'},p=>{S.msgs=S.msgs.filter(x=>x.id!==(p.old&&p.old.id));if(view==='chat')render()}).subscribe()}
+const scrollChat=()=>setTimeout(()=>scrollTo(0,document.body.scrollHeight),30);
+function vChat(){
+  let last='';
+  return `<div class="list" style="padding-bottom:70px">${S.msgs.length?S.msgs.map(m=>{const d=new Date(m.created_at);const day=d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'});const head=day!==last?`<p class="mini" style="text-align:center;margin:10px 0 2px">${esc(day)}</p>`:'';last=day;const mine=m.by_person===S.me;return `${head}<div class="msg${mine?' me':''}" ${mine||S.isParent?`data-msg="${m.id}"`:''}>${mine?'':`<div class="msgwho" style="color:${COL[m.by_person]||'inherit'}">${esc(m.by_person)}</div>`}${lnk(m.body)}<div class="mini" style="${mine?'color:#ffffffcc':''}">${d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}</div></div>`}).join(''):'<p class="empty">No messages yet. Say hi to the family.</p>'}</div>
+  <div class="chatbar"><form id="chatF"><input id="chatIn" maxlength="2000" placeholder="Message the family" autocomplete="off" aria-label="Message"><button class="btn">Send</button></form></div>`;
+}
 function vMeals(){
   const t0=new Date();const days=[...Array(7)].map((_,i)=>ymd(addDays(t0,i)));
   const rName=id=>(S.recipes.find(r=>r.id===id)||{}).name;
@@ -397,12 +443,14 @@ function render(){
     return;
   }
   b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;
-  $('title').textContent={day:dayWho()===S.me?`Hi, ${S.me}`:`${dayWho()}’s day`,week:'This week',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training'}[view];
+  $('title').textContent={day:dayWho()===S.me?`Hi, ${S.me}`:`${dayWho()}’s day`,week:calRange==='week'?'This week':calRange==='fortnight'?'Next two weeks':'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat'}[view];
   b.textContent=S.me+' ▾';b.style.setProperty('--pc',COL[S.me]);b.setAttribute('aria-label',`Signed in as ${S.me}. Account`);
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy}[view]();
+  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy,chat:vChat}[view]();
+  $('addBtn').hidden=view==='chat';
 }
-function route(){const h=location.hash.slice(1);view=['day','week','tonight','jobs','meals','lists','puppy'].includes(h)?h:'day';render()}
+let lastView='';
+function route(){const h=location.hash.slice(1);view=['day','week','tonight','jobs','meals','lists','puppy','chat'].includes(h)?h:'day';render();if(view==='chat'&&lastView!=='chat')scrollChat();lastView=view}
 addEventListener('hashchange',route);
 
 /* sign-in and joining */
@@ -415,10 +463,11 @@ $('view').addEventListener('submit',async e=>{
     if(authMode==='up'&&!r.data.session){authMsg='Your account is made, but it needs confirming before you can sign in. Ask Cris.';authMode='in';render();return}
     phase='loading';render();boot();return;
   }
+  if(e.target.id==='chatF'){e.preventDefault();const v=$('chatIn').value.trim();if(!v)return;const m={id:nid(),body:v.slice(0,2000),by_person:S.me,created_at:new Date().toISOString()};S.msgs.push(m);render();scrollChat();$('chatIn').focus();ins('messages',{id:m.id,body:m.body});return}
   if(e.target.id==='noteF'){e.preventDefault();const v=$('noteIn').value.trim();if(!v)return;const n={id:nid(),body:v.slice(0,280),by_person:S.me,created_at:new Date().toISOString()};S.notes.unshift(n);render();ins('notes',{id:n.id,body:n.body});return}
   if(e.target.id==='shopF'){e.preventDefault();const v=$('shopIn').value.trim();if(!v)return;const x={id:nid(),t:v,by:S.me,d:false};S.shop.unshift(x);render();$('shopIn').focus();ins('shopping',{id:x.id,item:v,added_by:S.me,done:false})}
 });
-async function signOut(){await sb.auth.signOut();dayAs=null;Object.assign(S,{me:null,isParent:false,tasks:[],events:[],shop:[],requests:[],chores:[],choreDone:[],points:{},recipes:[],meals:{},notes:[],puppy:{}});phase='auth';authMode='in';close();render()}
+async function signOut(){await sb.auth.signOut();dayAs=null;Object.assign(S,{me:null,isParent:false,tasks:[],events:[],shop:[],requests:[],chores:[],choreDone:[],points:{},recipes:[],meals:{},notes:[],puppy:{},msgs:[]});if(chatSub){sb.removeChannel(chatSub);chatSub=null}phase='auth';authMode='in';close();render()}
 
 /* sheets */
 let cur=null,draft=null;
@@ -429,7 +478,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('on
 function whoChips(sel){return `<div class="whos" role="group">${PEOPLE.map(p=>`<button type="button" class="who" style="--pc:${p.c}" data-who="${p.n}" aria-pressed="${sel.includes(p.n)}">${p.n}</button>`).join('')}</div>`}
 function openAccount(){
   cur={type:'account'};
-  form.innerHTML=`<h3 id="sh">${esc(S.me)}</h3><p class="hint">Signed in as ${esc(S.email)}${S.isParent?' · can let family members in':''}</p><div class="btns"><button type="button" class="ghost" id="fX">Close</button><button type="button" class="ghost danger" data-signout="1">Sign out</button></div>`;
+  form.innerHTML=`<h3 id="sh">${esc(S.me)}</h3><p class="hint">Signed in as ${esc(S.email)}${S.isParent?' · can let family members in':''}</p><label>Notifications on this phone</label><p class="hint">${{on:'On.',off:'Off.',blocked:'Blocked in this phone’s settings. Allow notifications for this site there, then come back.',unsupported:isIOS()&&!standalone()?'On iPhone, add the organiser to your home screen first (Share, then Add to Home Screen) and open it from there. Needs iOS 16.4 or later.':'This browser can’t show notifications.',unknown:'Checking…'}[pushState]}</p>${pushState==='on'?'<div class="btns"><button type="button" class="ghost" data-pushoff="1">Turn off</button></div>':pushState==='off'?'<div class="btns"><button type="button" class="btn" data-pushon="1">Turn on</button></div>':''}<div class="btns"><button type="button" class="ghost" id="fX">Close</button><button type="button" class="ghost danger" data-signout="1">Sign out</button></div>`;
   sheet.classList.add('on');
 }
 function openTask(t){
@@ -495,6 +544,8 @@ form.addEventListener('submit',e=>{
 form.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.signout){signOut();return}
+  if(b.dataset.pushon){close();pushOn();return}
+  if(b.dataset.pushoff){close();pushOff();return}
   if(b.id==='fX'){close();return}
   if(stage2Click(b))return;
   if(b.dataset.who){if(cur.type==='task')readTask();const n=b.dataset.who;draft.who=draft.who.includes(n)?draft.who.filter(x=>x!==n):[...draft.who,n];b.setAttribute('aria-pressed',draft.who.includes(n));return}
@@ -635,17 +686,23 @@ $('view').addEventListener('click',async e=>{
   if(d.recipe){openRecipe(d.recipe);return}
   if(d.mealshop){const items=[];[...Array(7)].map((_,i)=>ymd(addDays(new Date(),i))).forEach(x=>{const m=S.meals[x];const r=m&&S.recipes.find(y=>y.id===m.recipe_id);if(r)items.push(...r.ingredients)});if(!items.length){toast('Pick recipes for this week’s dinners first.',false);return}addToShop(items);return}
   if(d.notedel){const i=S.notes.findIndex(x=>x.id===d.notedel);const [n]=S.notes.splice(i,1);render();del('notes',n.id);toast('Note removed.',false);return}
+  if(d.pushon){pushOn();return}
   if(d.psec){pupSec=d.psec;render();return}
   if(d.pup){const id=d.pup;if(S.puppy[id]){delete S.puppy[id];render();saveOp(()=>q(sb.from('puppy_ticks').delete().eq('item_id',id)))}else{S.puppy[id]={item_id:id,done_by:S.me};render();ins('puppy_ticks',{item_id:id})}return}
   if(d.dayas){dayAs=d.dayas===S.me?null:d.dayas;filter='All';render();return}
   if(d.f){filter=d.f;render();return}
   if(d.ww){weekWho=d.ww;render();return}
+  if(d.range){calRange=d.range;calMon=0;calDay=null;render();return}
+  if(d.mon){calMon=Math.max(0,Math.min(5,calMon+(+d.mon)));calDay=null;render();return}
+  if(d.mday){calDay=d.mday;render();return}
   if(d.ev){const ev=allEvents().find(x=>x.id===d.ev);if(ev)openEvent(ev);return}
   if(d.st){const n=d.st;const s=S.tonight.status[n]??autoStatus(n).s;S.tonight.status[n]=(s+1)%3;render();putTonight();return}
   if(d.shop){const x=S.shop.find(y=>y.id===d.shop);x.d=!x.d;render();upd('shopping',x.id,{done:x.d});return}
   if(d.shopdel){const i=S.shop.findIndex(y=>y.id===d.shopdel);const [it]=S.shop.splice(i,1);lastDel={kind:'shop',list:S.shop,i,it};render();del('shopping',it.id);toast(`Removed “${it.t}”`,true);return}
   if(b.id==='clearShop'){const gone=S.shop.filter(x=>x.d);S.shop=S.shop.filter(x=>!x.d);render();saveOp(()=>q(sb.from('shopping').delete().in('id',gone.map(x=>x.id))));return}
 });
+$('view').addEventListener('click',e=>{const m=e.target.closest('[data-msg]');if(!m||e.target.closest('a'))return;if(!confirmDel(m))return;const id=m.dataset.msg;S.msgs=S.msgs.filter(x=>x.id!==id);render();del('messages',id)});
+const confirmDel=m=>{if(m.dataset.armed){return true}document.querySelectorAll('[data-armed]').forEach(x=>{delete x.dataset.armed;x.style.outline=''});m.dataset.armed='1';m.style.outline='2px solid #c0352a';toast('Tap the message again to delete it.',false);return false};
 let dinT;
 $('view').addEventListener('input',e=>{if(e.target.id==='dinner'){const d=today();S.meals[d]={...(S.meals[d]||{}),date:d,title:e.target.value,recipe_id:null};clearTimeout(dinT);dinT=setTimeout(()=>putMeal(d),800)}});
 
