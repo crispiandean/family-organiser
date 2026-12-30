@@ -139,8 +139,8 @@ let phase='loading',authMode='in',authMsg='',joinMsg='';
 let view='day',filter='All',weekWho='Everyone',openSteps=new Set(),lastDel=null;
 
 /* database mapping */
-const fromTask=r=>({id:r.id,t:r.title,a:r.area||'Other',who:r.who||[],by:r.created_by,d:!!r.done,p:r.priority?+r.priority:undefined,due:r.due||undefined,n:r.notes||undefined,s:Array.isArray(r.subtasks)?r.subtasks:[],m:!!r.maybe,points:r.points||0});
-const toTask=t=>({points:t.points||0,title:t.t,area:t.a||null,who:t.who,due:t.due||null,priority:t.p?String(t.p):null,notes:t.n||null,subtasks:t.s||[],done:!!t.d,done_at:t.d?new Date().toISOString():null,done_by:t.d?S.me:null,maybe:!!t.m,updated_at:new Date().toISOString()});
+const fromTask=r=>({id:r.id,t:r.title,a:r.area||'Other',who:r.who||[],by:r.created_by,d:!!r.done,p:r.priority?+r.priority:undefined,due:r.due||undefined,n:r.notes||undefined,s:Array.isArray(r.subtasks)?r.subtasks:[],m:!!r.maybe,points:r.points||0,pin:!!r.pinned});
+const toTask=t=>({points:t.points||0,title:t.t,area:t.a||null,who:t.who,due:t.due||null,priority:t.p?String(t.p):null,notes:t.n||null,subtasks:t.s||[],done:!!t.d,done_at:t.d?new Date().toISOString():null,done_by:t.d?S.me:null,maybe:!!t.m,pinned:!!t.pin,updated_at:new Date().toISOString()});
 const fromEvent=r=>({id:r.id,title:r.title,kind:r.kind,who:r.who||[],date:r.date,start:hm(r.start_time),end:hm(r.end_time),allDay:!r.start_time&&r.kind!=='due',notes:r.notes||undefined,by:r.created_by});
 const toEvent=e=>({title:e.title,kind:e.kind,who:e.who,date:e.date,start_time:e.start||null,end_time:e.end||null,notes:e.notes||null});
 const fromShop=r=>({id:r.id,t:r.item,by:r.added_by||'',d:!!r.done});
@@ -259,7 +259,7 @@ function evRow(e,showWho){
 function dueTag(s){const days=Math.round((parseD(s)-parseD(today()))/864e5);const lbl=days===0?'Due today':days===1?'Due tomorrow':days<0?'Overdue '+dayName(s):'Due '+dayName(s);return `<span class="tag ${days<0?'over':days<=3?'soon':''}">${esc(lbl)}</span>`}
 function taskRow(t,V=S.me){
   const others=t.who.filter(w=>w!==V);
-  const tags=[t.p&&!t.d?`<span class="tag p${t.p}">${['','High','Medium','Low'][t.p]}</span>`:'',t.due&&!t.d?dueTag(t.due):'',t.m&&!t.d?'<span class="tag">Maybe</span>':'',others.length?`<span class="tag">${t.who.includes(V)?'With ':'For '}${esc(others.join(' and '))}</span>`:'',t.by&&t.by!==S.me?`<span class="tag">From ${esc(t.by)}</span>`:'',t.points&&!t.d?`<span class="pts">+${t.points} pts</span>`:'',t.n?'<span class="tag">Notes</span>':'',t.s&&t.s.length?`<span class="tag">${t.s.filter(x=>x.d).length}/${t.s.length} steps</span>`:''].join('');
+  const tags=[t.p&&!t.d?`<span class="tag p${t.p}">${['','High','Medium','Low'][t.p]}</span>`:'',t.due&&!t.d?dueTag(t.due):'',t.m&&!t.d?'<span class="tag">Maybe</span>':'',t.pin&&!t.d?'<span class="tag">Pinned</span>':'',others.length?`<span class="tag">${t.who.includes(V)?'With ':'For '}${esc(others.join(' and '))}</span>`:'',t.by&&t.by!==S.me?`<span class="tag">From ${esc(t.by)}</span>`:'',t.points&&!t.d?`<span class="pts">+${t.points} pts</span>`:'',t.n?'<span class="tag">Notes</span>':'',t.s&&t.s.length?`<span class="tag">${t.s.filter(x=>x.d).length}/${t.s.length} steps</span>`:''].join('');
   const open=openSteps.has(t.id)&&t.s&&t.s.length&&!t.d;
   return `<div class="row${t.d?' done':''}" style="--pc:${COL[V]}"><button type="button" class="tick" data-tick="${t.id}" ${V!==S.me?'disabled':''} aria-label="${t.d?'Mark not done':'Mark done'}: ${esc(t.t)}">${t.d?'✓':''}</button><button type="button" class="txt" data-edit="${t.id}"><span class="t">${esc(t.t)}</span><br>${tags}</button>${t.s&&t.s.length&&!t.d?`<button type="button" class="ghost" data-steps="${t.id}" aria-expanded="${!!open}" style="min-width:44px;padding:0 10px">${open?'▴':'▾'}</button>`:''}</div>${open?`<div class="steps">${t.s.map((x,k)=>`<button type="button" class="step${x.d?' sd':''}" data-step="${t.id}:${k}"><i>${x.d?'✓':''}</i><span>${esc(x.t)}</span></button>`).join('')}</div>`:''}`;
 }
@@ -267,27 +267,37 @@ function vRequests(){
   if(!S.isParent||!S.requests.length)return'';
   return `<h2>Waiting to join</h2><div class="list">${S.requests.map(r=>`<div class="card"><b>${esc(r.person)}</b> <span class="hint">${esc(r.email||'')}</span><div class="btns" style="margin-top:8px"><button type="button" class="btn" data-approve="${r.user_id}">Let in</button><button type="button" class="ghost" data-decline="${r.user_id}">Not them</button></div></div>`).join('')}</div>`;
 }
+const sortT=(a,b)=>((a.p||9)-(b.p||9))||((a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:0);
+function dayPicker(V,own){return S.isParent?`<div class="chips" role="group" aria-label="Whose jobs">${[...new Set([S.me,'Jaxon','Blake'])].map(n=>`<button type="button" class="chip" data-dayas="${n}" aria-pressed="${V===n}">${n===S.me?'Me':n}</button>`).join('')}</div>${own?'':`<p class="hint">You're looking at ${esc(V)}'s day. Only ${esc(V)} can tick these off, so the points go to them. You can still tap a job to change it.</p>`}`:''}
 function vDay(){
   const V=dayWho(),own=V===S.me;
   const td=today(),soon=ymd(addDays(new Date(),14));
   const evs=allEvents().filter(e=>e.who.includes(V)&&e.date===td&&e.kind!=='due').sort((a,b)=>(a.start||'').localeCompare(b.start||''));
   const dues=allEvents().filter(e=>e.who.includes(V)&&e.kind==='due'&&e.date>=td&&e.date<=soon).sort((a,b)=>a.date.localeCompare(b.date));
+  const open=S.tasks.filter(x=>x.who.includes(V)&&!x.d);
+  const todayJobs=[...open.filter(t=>t.pin||(t.due&&t.due<=td)).sort(sortT),...S.tasks.filter(x=>x.who.includes(V)&&x.d&&x.due===td)];
+  const myChores=S.chores.map(c=>[c,choreInfo(c,td)]).filter(([c,i])=>!i.hidden&&i.duty.includes(V));
+  const notes=S.notes.filter(n=>new Date(n.created_at)>addDays(new Date(),-3)).slice(0,3);
+  const myBal=bal(V),pointsLine=(V==='Jaxon'||V==='Blake'||myBal)?`<p class="hint">${own?'You have':esc(V)+' has'} <b>${myBal} points</b> (${money(myBal)}). <a href="#jobs">See points</a></p>`:'';
+  const picker=dayPicker(V,own);
+  return `${picker}${own?vRequests()+pushCard():''}${pointsLine}${notes.length?`<h2>Notes</h2><div class="list">${notes.map(noteCard).join('')}</div>`:''}<h2>Today</h2><div class="list">${evs.length?evs.map(e=>evRow(e)).join(''):'<p class="empty">Nothing booked today.</p>'}</div>
+  ${remsFor(V).length?`<h2>Coming up</h2><div class="list">${remsFor(V).map(remRow).join('')}</div>`:''}
+  ${dues.length?`<h2>Due soon</h2><div class="list">${dues.map(e=>evRow(e)).join('')}</div>`:''}
+  ${myChores.length?`<h2>${own?'My':esc(V)+'’s'} chores · ${myChores.filter(([c,i])=>!i.doneBy.includes(V)).length} to go</h2><div class="list">${myChores.map(([c,i])=>choreRow(c,i,V)).join('')}</div>`:''}
+  <h2>${own?'My':esc(V)+'’s'} jobs for today</h2>
+  <div class="list">${todayJobs.length?todayJobs.map(x=>taskRow(x,V)).join(''):`<p class="empty">Nothing due today${open.length?'':'. Tap + Add to add a job'}.</p>`}</div>
+  <div class="btns" style="justify-content:flex-start"><a class="ghost" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="#myjobs">See all ${own?'my':esc(V)+'’s'} jobs · ${open.length} to go</a></div>`;
+}
+function vMyJobs(){
+  const V=dayWho(),own=V===S.me;
   const mine=S.tasks.filter(x=>x.who.includes(V)),open=mine.filter(t=>!t.d),done=mine.filter(t=>t.d);
   const areas=[...new Set([...S.areas,...mine.map(t=>t.a||'Other')])];
   const cnt=a=>open.filter(t=>a==='All'||(t.a||'Other')===a).length;
   if(filter!=='All'&&filter!=='Done'&&!cnt(filter))filter='All';
   const shown=filter==='Done'?done:open.filter(t=>filter==='All'||(t.a||'Other')===filter);
   const groups=filter==='Done'?['Done']:areas.filter(a=>shown.some(t=>(t.a||'Other')===a));
-  const sortT=(a,b)=>((a.p||9)-(b.p||9))||((a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:0);
-  const myChores=S.chores.map(c=>[c,choreInfo(c,td)]).filter(([c,i])=>!i.hidden&&i.duty.includes(V));
-  const notes=S.notes.filter(n=>new Date(n.created_at)>addDays(new Date(),-3)).slice(0,3);
-  const myBal=bal(V),pointsLine=(V==='Jaxon'||V==='Blake'||myBal)?`<p class="hint">${own?'You have':esc(V)+' has'} <b>${myBal} points</b> (${money(myBal)}). <a href="#jobs">See points</a></p>`:'';
-  const picker=S.isParent?`<div class="chips" role="group" aria-label="Whose day">${[...new Set([S.me,'Jaxon','Blake'])].map(n=>`<button type="button" class="chip" data-dayas="${n}" aria-pressed="${V===n}">${n===S.me?'Me':n}</button>`).join('')}</div>${own?'':`<p class="hint">You're looking at ${esc(V)}'s day. Only ${esc(V)} can tick these off, so the points go to them. You can still tap a job to change it.</p>`}`:'';
-  return `${picker}${own?vRequests()+pushCard():''}${pointsLine}${notes.length?`<h2>Notes</h2><div class="list">${notes.map(noteCard).join('')}</div>`:''}<h2>Today</h2><div class="list">${evs.length?evs.map(e=>evRow(e)).join(''):'<p class="empty">Nothing booked today.</p>'}</div>
-  ${remsFor(V).length?`<h2>Coming up</h2><div class="list">${remsFor(V).map(remRow).join('')}</div>`:''}
-  ${dues.length?`<h2>Due soon</h2><div class="list">${dues.map(e=>evRow(e)).join('')}</div>`:''}
-  ${myChores.length?`<h2>${own?'My':esc(V)+'’s'} chores · ${myChores.filter(([c,i])=>!i.doneBy.includes(V)).length} to go</h2><div class="list">${myChores.map(([c,i])=>choreRow(c,i,V)).join('')}</div>`:''}
-  <h2>${own?'My':esc(V)+'’s'} jobs · ${open.length} to go</h2>
+  return `${dayPicker(V,own)}<h2>${own?'My':esc(V)+'’s'} jobs · ${open.length} to go</h2>
+  <p class="hint">Jobs due today or overdue, and ones you pin, also show on ${own?'My day':esc(V)+'’s day'}.</p>
   <div class="chips" role="group" aria-label="Filter jobs by area">${['All',...areas].filter(a=>a==='All'||cnt(a)).map(a=>`<button type="button" class="chip" data-f="${esc(a)}" aria-pressed="${filter===a}">${esc(a)}<b>${cnt(a)}</b></button>`).join('')}${done.length?`<button type="button" class="chip" data-f="Done" aria-pressed="${filter==='Done'}">Done<b>${done.length}</b></button>`:''}</div>
   <div class="list">${shown.length?groups.map(g=>`<div class="grp">${esc(g)}</div>`+shown.filter(t=>g==='Done'||(t.a||'Other')===g).sort(sortT).map(x=>taskRow(x,V)).join('')).join(''):'<p class="empty">Nothing here. Tap + Add to add a job.</p>'}</div>`;
 }
@@ -332,7 +342,8 @@ function vJobs(){
   const chores=S.chores.map(c=>[c,choreInfo(c,td)]);
   const bins=S.chores.find(c=>c.kind==='bins');
   const pointJobs=S.tasks.filter(t=>t.points&&!t.d);
-  return `<h2>Points</h2><div class="money">${people.map(n=>`<div class="card pc" style="--pc:${COL[n]}"><b>${n}</b><span class="big">${bal(n)} pts</span><span class="mini">Worth ${money(bal(n))} · ${(S.points[n]||{earned:0}).earned} earned in all</span>${S.isParent&&bal(n)>0?`<button type="button" class="st" data-payout="${n}">Pay out ${money(bal(n))}</button>`:''}</div>`).join('')}</div>
+  const myOpen=S.tasks.filter(t=>t.who.includes(S.me)&&!t.d).length;
+  return `<div class="list">${tile('#myjobs','var(--accent)','My jobs',`${myOpen} to go. Every job, with filters and the done list.`)}</div><h2>Points</h2><div class="money">${people.map(n=>`<div class="card pc" style="--pc:${COL[n]}"><b>${n}</b><span class="big">${bal(n)} pts</span><span class="mini">Worth ${money(bal(n))} · ${(S.points[n]||{earned:0}).earned} earned in all</span>${S.isParent&&bal(n)>0?`<button type="button" class="st" data-payout="${n}">Pay out ${money(bal(n))}</button>`:''}</div>`).join('')}</div>
   <p class="hint">${S.rate} points = $1.${S.isParent?' <button type="button" class="ghost" style="min-height:36px" data-rate="1">Change</button>':''} Parents add points to a job or chore, and they're earned when it's ticked off.</p>
   ${bins&&bins.day_of_week==null&&S.isParent?`<div class="card" style="margin-top:12px"><b>Which night do the bins go out?</b><p class="hint">Bin night stays off everyone's screen until this is set.</p><button type="button" class="btn" data-chedit="${bins.id}" style="margin-top:8px">Set bin night</button></div>`:''}
   <h2>This week's chores</h2><div class="list">${chores.length?chores.map(([c,i])=>`<button type="button" class="card ev" ${S.isParent?`data-chedit="${c.id}"`:''}><span class="dot" style="background:${COL[i.duty[0]]||'#888'}" aria-hidden="true"></span><span class="ti">${esc(i.title)}<small>${esc([i.duty.join(', ')||'Nobody yet',{daily:'Every day',weekly:'Weekly',fortnightly:'Fortnightly'}[c.freq]+(c.day_of_week!=null?' on '+DAYS[c.day_of_week]:''),c.rotate&&c.rotation.length>1?'swaps each '+(c.freq==='fortnightly'?'fortnight':'week'):'',c.points?'+'+c.points+' pts':'',i.doneBy.length?'done by '+i.doneBy.join(', '):''].filter(Boolean).join(' · '))}</small></span></button>`).join(''):'<p class="empty">No chores yet.</p>'}</div>
@@ -449,14 +460,14 @@ function render(){
     return;
   }
   b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;
-  $('title').textContent={day:dayWho()===S.me?`Hi, ${S.me}`:`${dayWho()}’s day`,week:calRange==='week'?'This week':calRange==='fortnight'?'Next two weeks':'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Shared costs'}[view];
+  $('title').textContent={day:dayWho()===S.me?`Hi, ${S.me}`:`${dayWho()}’s day`,week:calRange==='week'?'This week':calRange==='fortnight'?'Next two weeks':'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Shared costs',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
   b.textContent=S.me+' ▾';b.style.setProperty('--pc',COL[S.me]);b.setAttribute('aria-label',`Signed in as ${S.me}. Account`);
-  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===(['puppy','home','costs'].includes(view)?'lists':view))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy,chat:vChat,home:vHome,costs:vCosts}[view]();
+  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===(['puppy','home','costs'].includes(view)?'lists':view==='myjobs'?'jobs':view))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy,chat:vChat,home:vHome,costs:vCosts,myjobs:vMyJobs}[view]();
   $('addBtn').hidden=view==='chat';
 }
 let lastView='';
-function route(){const h=location.hash.slice(1);view=['day','week','tonight','jobs','meals','lists','puppy','chat','home','costs'].includes(h)?h:'day';render();if(view==='chat'&&lastView!=='chat')scrollChat();lastView=view}
+function route(){const h=location.hash.slice(1);view=['day','week','tonight','jobs','meals','lists','puppy','chat','home','costs','myjobs'].includes(h)?h:'day';render();if(view==='chat'&&lastView!=='chat')scrollChat();lastView=view}
 addEventListener('hashchange',route);
 
 /* sign-in and joining */
@@ -500,6 +511,7 @@ function drawTask(){
   <label>Who's doing it? Pick one or more</label>${whoChips(t.who)}
   <p class="hint">Pick someone else to hand it over. Pick two or more to share it: when one ticks it off, it's done for all.</p>
   <label for="fD">Due by</label><input type="date" id="fD" value="${esc(t.due||'')}">
+  <label style="display:flex;align-items:center;gap:10px;font-weight:500"><input type="checkbox" id="fPin" style="width:22px;height:22px;min-height:0"${t.pin?' checked':''}> Pin to My day</label>
   <label for="fA">Area</label><select id="fA">${[...new Set([...S.areas,t.a])].filter(Boolean).map(a=>`<option${a===t.a?' selected':''}>${esc(a)}</option>`).join('')}</select>
   ${S.isParent?`<label for="fPt">Points (only parents can set these)</label><input type="number" id="fPt" min="0" max="1000" inputmode="numeric" value="${t.points||''}" placeholder="0">`:t.points?`<p class="hint">Worth ${t.points} points.</p>`:''}
   <label for="fP">Priority</label><select id="fP">${['None','High','Medium','Low'].map((x,i)=>`<option value="${i||''}"${(t.p||'')==(i||'')?' selected':''}>${x}</option>`).join('')}</select>
@@ -509,7 +521,7 @@ function drawTask(){
   ${t.n&&/https:\/\//.test(t.n)?`<p class="hint">Links in notes:</p><div class="note">${lnk(t.n).match(/<a [^>]*>[^<]*<\/a>/g)?.join('<br>')||''}</div>`:''}
   <div class="btns">${isNew?'':'<button type="button" class="ghost danger" id="fDel">Delete</button>'}<button type="button" class="ghost" id="fX">Cancel</button><button class="btn">Save</button></div>`;
 }
-function readTask(){const t=draft;t.t=$('fT').value.trim();t.due=$('fD').value||undefined;t.a=$('fA').value;t.p=+$('fP').value||undefined;if($('fPt'))t.points=Math.max(0,Math.min(1000,parseInt($('fPt').value)||0));t.n=$('fN').value.trim()||undefined;document.querySelectorAll('[data-fst]').forEach(i=>{t.s[+i.dataset.fst].t=i.value});t.s=t.s.filter(x=>x.t.trim())}
+function readTask(){const t=draft;t.t=$('fT').value.trim();t.pin=!!($('fPin')&&$('fPin').checked);t.due=$('fD').value||undefined;t.a=$('fA').value;t.p=+$('fP').value||undefined;if($('fPt'))t.points=Math.max(0,Math.min(1000,parseInt($('fPt').value)||0));t.n=$('fN').value.trim()||undefined;document.querySelectorAll('[data-fst]').forEach(i=>{t.s[+i.dataset.fst].t=i.value});t.s=t.s.filter(x=>x.t.trim())}
 function openAdd(){cur={type:'add',kind:'Job'};draft={who:[S.me]};drawAdd();sheet.classList.add('on')}
 function drawAdd(){
   const k=cur.kind,ev=k!=='Job';
