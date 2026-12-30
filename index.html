@@ -507,14 +507,14 @@ function render(){
     return;
   }
   b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;$('backBtn').hidden=view==='front';
-  $('title').textContent={front:`Hi, ${S.me}`,day:dayWho()===S.me?'My day':`${dayWho()}’s day`,week:'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Money requests',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
+  $('title').textContent={front:`Hi, ${S.me}`,day:dayWho()===S.me?'My day':`${dayWho()}’s day`,week:'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Money requests',bdays:'Birthdays',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
   b.textContent=S.me+' ▾';b.style.setProperty('--pc',COL[S.me]);b.setAttribute('aria-label',`Signed in as ${S.me}. Account`);
   {const cv=view==='myjobs'?'day':['front','day','week','chat'].includes(view)?view:'more';document.querySelectorAll('nav [data-v]').forEach(a=>{if(a.dataset.v===cv)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy,chat:vChat,home:vHome,costs:vCosts,myjobs:vMyJobs,front:vFront}[view]();
+  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy,chat:vChat,home:vHome,costs:vCosts,myjobs:vMyJobs,front:vFront,bdays:vBdays}[view]();
   $('addBtn').hidden=view==='chat';
 }
 let lastView='';
-function route(){const h=location.hash.slice(1);view=['front','day','week','tonight','jobs','meals','lists','puppy','chat','home','costs','myjobs'].includes(h)?h:'front';if(view==='chat')markChatSeen();render();if(view==='chat'&&lastView!=='chat')scrollChat();lastView=view}
+function route(){const h=location.hash.slice(1);view=['front','day','week','tonight','jobs','meals','lists','puppy','chat','home','costs','myjobs','bdays'].includes(h)?h:'front';if(view==='chat')markChatSeen();render();if(view==='chat'&&lastView!=='chat')scrollChat();lastView=view}
 addEventListener('hashchange',route);
 
 /* sign-in and joining */
@@ -716,6 +716,18 @@ function stage2Click(b){
   return false;
 }
 
+/* birthdays */
+function vBdays(){
+  const list=S.rems.filter(r=>r.kind==='birthday').sort((a,b)=>nextDue(a).localeCompare(nextDue(b)));
+  const row=r=>{const nd=nextDue(r),n=daysTo(nd),age=r.birth_year?+nd.slice(0,4)-r.birth_year:null;
+    const when=n===0?'Today':n===1?'Tomorrow':`In ${n} days`;
+    return `<button type="button" class="card ev" data-rem="${r.id}" style="border-left:5px solid #db2777"><span class="tm" style="min-width:64px"><b style="display:block;font-size:20px;line-height:1">${parseD(nd).getDate()}</b>${esc(parseD(nd).toLocaleDateString('en-AU',{month:'short'}))}</span><span class="ti">${esc(r.title)}${age!=null?` <span style="color:var(--soft);font-weight:500">turns ${age}</span>`:''}<small>${esc(when)} · ${esc(dayName(nd))}${r.notes?' · Gift ideas: '+esc(r.notes.split('\n')[0].slice(0,60)):''}${r.hidden_from&&r.hidden_from.length?' · Hidden from '+esc(r.hidden_from.join(' and ')):''}</small></span></button>`};
+  const soon=list.filter(r=>daysTo(nextDue(r))<=30),later=list.filter(r=>daysTo(nextDue(r))>30);
+  return `${soon.length?`<h2>Next 30 days</h2><div class="list">${soon.map(row).join('')}</div>`:''}${later.length?`<h2>Later</h2><div class="list">${later.map(row).join('')}</div>`:''}${list.length?'':'<p class="empty">No birthdays yet. Add the family, grandparents and friends.</p>'}
+  <div class="btns" style="justify-content:flex-start"><button type="button" class="btn" data-rem="newbday">+ Add a birthday</button></div>
+  <p class="hint">A reminder comes at 6pm a week before and on the day, once notifications are on. Gift ideas stay hidden from whoever you pick.</p>`;
+}
+
 /* front page */
 const chatSeen=()=>localStorage.getItem('fo-chat-seen-'+S.me)||'';
 function markChatSeen(){if(!S.me)return;const last=S.msgs.length?S.msgs[S.msgs.length-1].created_at:new Date().toISOString();localStorage.setItem('fo-chat-seen-'+S.me,last>new Date().toISOString()?last:new Date().toISOString())}
@@ -744,7 +756,7 @@ function vFront(){
   ${T('lists|shop','#2563eb','Shopping list',shopN?`${shopN} item${shopN>1?'s':''}`:'Nothing on it')}
   ${T('lists|notes','#db2777','Noticeboard',notesN?`${notesN} recent note${notesN>1?'s':''}`:'Leave a note for everyone')}
   ${T('home','#b45309','Reminders',rems.length?esc(rems[0].kind==='birthday'?rems[0].title+'’s birthday':rems[0].title):'Car, bills, home, expiry dates',rems.length||'')}
-  ${T('home|birthday','#db2777','Birthdays',bdays.length?esc(`${bdays[0].title}, ${dayName(nextDue(bdays[0]))}`):'Birthdays and gift ideas')}
+  ${T('bdays','#db2777','Birthdays',bdays.length?esc(`${bdays[0].title}, ${dayName(nextDue(bdays[0]))}`):'Birthdays and gift ideas')}
   ${T('costs','#0e7490','Money requests',mrToMe().length?`${mrToMe().length} waiting on you`:owe.length?esc(`${owe[0].from} owes ${owe[0].to} ${cash(owe[0].amt)}`):'Nobody owes anyone',mrToMe().length||'')}
   ${T('puppy','#16a34a','Puppy training',`${pupCount()} of ${PUP_IDS.length} ticked`)}
   ${T('chat','#7c3aed','Family chat',unread?'New messages':'Message the family',unread||'')}
@@ -781,23 +793,24 @@ function remEvents(){
   }
   return out;
 }
-function remTileLine(){const soon=S.rems.filter(r=>daysTo(nextDue(r))<=30);const over=S.rems.filter(r=>r.kind!=='birthday'&&daysTo(r.due)<0).length;return S.rems.length?`${soon.length} in the next 30 days${over?`, ${over} overdue`:''}. Car, bills, home upkeep, expiry dates and birthdays.`:'Car, bills, home upkeep, expiry dates and birthdays.'}
+function remTileLine(){const soon=S.rems.filter(r=>r.kind!=='birthday'&&daysTo(nextDue(r))<=30);const over=S.rems.filter(r=>r.kind!=='birthday'&&daysTo(r.due)<0).length;return S.rems.length?`${soon.length} in the next 30 days${over?`, ${over} overdue`:''}. Car, bills, home upkeep and expiry dates.`:'Car, bills, home upkeep and expiry dates.'}
 function vHome(){
-  const kinds=Object.keys(RK);const cnt=k=>S.rems.filter(r=>k==='all'||r.kind===k).length;
+  const kinds=Object.keys(RK).filter(k=>k!=='birthday');const all=S.rems.filter(r=>r.kind!=='birthday');const cnt=k=>all.filter(r=>k==='all'||r.kind===k).length;
   if(remKind!=='all'&&!cnt(remKind))remKind='all';
-  const list=S.rems.filter(r=>remKind==='all'||r.kind===remKind).sort((a,b)=>nextDue(a).localeCompare(nextDue(b)));
+  const list=all.filter(r=>remKind==='all'||r.kind===remKind).sort((a,b)=>nextDue(a).localeCompare(nextDue(b)));
   const over=list.filter(r=>daysTo(nextDue(r))<0),soon=list.filter(r=>{const n=daysTo(nextDue(r));return n>=0&&n<=30}),later=list.filter(r=>daysTo(nextDue(r))>30);
   const sec=(h,xs)=>xs.length?`<h2>${h}</h2><div class="list">${xs.map(remRow).join('')}</div>`:'';
   return `<div class="chips" role="group" aria-label="Show">${['all',...kinds].filter(k=>k==='all'||cnt(k)).map(k=>`<button type="button" class="chip" data-rk="${k}" aria-pressed="${remKind===k}">${k==='all'?'All':esc(RK[k].l)}<b>${cnt(k)}</b></button>`).join('')}</div>
-  ${list.length?sec('Overdue',over)+sec('Next 30 days',soon)+sec('Later',later):'<p class="empty">No reminders yet. Add rego, the car service, bills, gutters, the smoke alarm battery, licence expiry dates and birthdays.</p>'}
+  ${list.length?sec('Overdue',over)+sec('Next 30 days',soon)+sec('Later',later):'<p class="empty">No reminders yet. Add rego, the car service, bills, gutters, the smoke alarm battery and licence expiry dates.</p>'}
   <div class="btns" style="justify-content:flex-start"><button type="button" class="btn" data-rem="new">+ Add a reminder</button></div>
+  <p class="hint">Birthdays have their own screen: <a href="#bdays">Birthdays</a>.</p>
   <p class="hint">Reminders come to your phone at 6pm on the day you pick, and again on the due date, once you've turned notifications on.</p>`;
 }
 function openRem(id,opts={}){
   const r=id?S.rems.find(x=>x.id===id):null;
   if(id&&!r){toast('That reminder has gone.',false);return}
   cur={type:'rem',id:r?r.id:null,renew:!!opts.renew};
-  draft=r?JSON.parse(JSON.stringify(r)):{kind:'home',title:opts.title||'',due:ymd(addDays(new Date(),7)),repeat:'none',remind_days:7,who:S.isParent?[]:[S.me],notes:'',amount:null,hidden_from:[]};
+  draft=r?JSON.parse(JSON.stringify(r)):{kind:opts.kind||'home',birth_year:null,title:opts.title||'',due:ymd(addDays(new Date(),7)),repeat:'none',remind_days:7,who:S.isParent?[]:[S.me],notes:'',amount:null,hidden_from:[]};
   if(r&&r.kind==='birthday')draft.due=nextBday(r.due);
   draft.notes=draft.notes||'';draft.how=r?S.pay[r.id]||'':'';draft.who=draft.who||[];draft.hidden_from=draft.hidden_from||[];
   drawRem();sheet.classList.add('on');
@@ -809,6 +822,7 @@ function drawRem(){
   <label for="rmT">${bd?'Whose birthday?':'What is it?'}</label><input id="rmT" value="${esc(r.title)}" placeholder="${esc(k.ph)}" autocomplete="off" required maxlength="120">
   <label for="rmD">${bd?'Birthday (next one)':r.kind==='expiry'?'Expiry date':'Due date'}</label><input type="date" id="rmD" value="${esc(r.due)}">
   ${cur.renew?'<p class="hint">Put in the new expiry date, then save.</p>':''}
+  ${bd?`<label for="rmY">Year born (optional, to show the age they're turning)</label><input type="number" id="rmY" min="1900" max="2100" inputmode="numeric" value="${r.birth_year??''}" placeholder="e.g. 1950">`:''}
   ${bd?'':`<label for="rmR">Repeats</label><select id="rmR">${Object.entries(REP).map(([x,v])=>`<option value="${x}"${r.repeat===x?' selected':''}>${v}</option>`).join('')}</select>`}
   <label for="rmW">Remind</label><select id="rmW">${REMIND.map(([n,l])=>`<option value="${n}"${+r.remind_days===n?' selected':''}>${l}</option>`).join('')}</select>
   <label>Who gets reminded?</label>${whoChips(r.who)}<p class="hint">Leave everyone off to remind Cris and Christine.</p>
@@ -819,7 +833,7 @@ function drawRem(){
   <p class="hint">${bd?'Whoever you pick won’t see this birthday or its gift ideas.':'Whoever you pick won’t see this reminder.'}</p>
   <div class="btns">${isNew?'':'<button type="button" class="ghost danger" id="rmDel">Delete</button>'}<button type="button" class="ghost" id="fX">Cancel</button><button class="btn">Save</button></div>`;
 }
-function readRem(){const r=draft;r.title=$('rmT').value.trim();r.due=$('rmD').value||r.due;if($('rmR'))r.repeat=$('rmR').value;r.remind_days=+$('rmW').value;if($('rmN'))r.notes=$('rmN').value.trim();if($('rmA'))r.amount=$('rmA').value===''?null:Math.max(0,Math.min(99999,+$('rmA').value));if($('rmP'))r.how=$('rmP').value.trim().slice(0,500);}
+function readRem(){const r=draft;r.title=$('rmT').value.trim();if($('rmY')){const y=parseInt($('rmY').value);r.birth_year=y>=1900&&y<=2100?y:null}r.due=$('rmD').value||r.due;if($('rmR'))r.repeat=$('rmR').value;r.remind_days=+$('rmW').value;if($('rmN'))r.notes=$('rmN').value.trim();if($('rmA'))r.amount=$('rmA').value===''?null:Math.max(0,Math.min(99999,+$('rmA').value));if($('rmP'))r.how=$('rmP').value.trim().slice(0,500);}
 function remDone(id){
   const r=S.rems.find(x=>x.id===id);if(!r)return;
   if(r.kind==='expiry'){openRem(id,{renew:true});return}
@@ -834,7 +848,7 @@ function saveRem(){
     if(!cur.id&&!r.hideTouched&&!r.hidden_from.length){const m=PEOPLE.find(p=>p.n.toLowerCase()===r.title.toLowerCase());if(m&&m.n!==S.me){r.hidden_from=[m.n];toast(`Hidden from ${m.n}, so it stays a surprise.`,false)}}}
   if(r.kind==='expiry'){r.notes=null;r.amount=null}
   if(r.kind!=='bill')r.amount=null;
-  const row={kind:r.kind,title:r.title,due:r.due,repeat:r.repeat,remind_days:r.remind_days,who:r.who,notes:r.notes||null,amount:r.amount,hidden_from:r.hidden_from};
+  const row={birth_year:r.kind==='birthday'?r.birth_year||null:null,kind:r.kind,title:r.title,due:r.due,repeat:r.repeat,remind_days:r.remind_days,who:r.who,notes:r.notes||null,amount:r.amount,hidden_from:r.hidden_from};
   let rid=cur.id,p;
   if(cur.id){const x=S.rems.find(y=>y.id===cur.id);Object.assign(x,row);p=upd('reminders',cur.id,row)}
   else{const x={id:nid(),active:true,created_by:S.me,...row};rid=x.id;S.rems.push(x);p=ins('reminders',{id:x.id,...row})}
@@ -934,7 +948,7 @@ $('undo').addEventListener('click',()=>{if(!lastDel)return;const {kind,list,i,it
   else if(kind==='rem')upd('reminders',it.id,{active:true});
   render();$('toast').classList.remove('on')});
 function goTo(go){const [h,extra]=go.split('|');if(h==='home')remKind=extra||'all';if(h==='myjobs'||h==='day'){dayAs=null;filter='All'}if(location.hash==='#'+h)route();else location.hash='#'+h;if(extra&&h==='lists')setTimeout(()=>{const el=$('sec-'+extra);if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'})},40);else scrollTo(0,0)}
-function openMore(){cur={type:'more'};const L=[['day','My day'],['myjobs','My jobs'],['week','Calendar'],['tonight','Tonight'],['jobs','Jobs and points'],['meals','Meals'],['lists|shop','Shopping list'],['lists|notes','Noticeboard'],['home','Reminders'],['home|birthday','Birthdays'],['costs','Money requests'],['puppy','Puppy training'],['chat','Family chat'],['front','Home page']];
+function openMore(){cur={type:'more'};const L=[['day','My day'],['myjobs','My jobs'],['week','Calendar'],['tonight','Tonight'],['jobs','Jobs and points'],['meals','Meals'],['lists|shop','Shopping list'],['lists|notes','Noticeboard'],['home','Reminders'],['bdays','Birthdays'],['costs','Money requests'],['puppy','Puppy training'],['chat','Family chat'],['front','Home page']];
   form.innerHTML=`<h3 id="sh">Go to</h3><div class="morelist">${L.map(([g,l])=>`<button type="button" data-go="${g}">${l}</button>`).join('')}</div><div class="btns"><button type="button" class="ghost" id="fX">Close</button></div>`;sheet.classList.add('on')}
 $('backBtn').addEventListener('click',()=>goTo('front'));
 $('moreBtn').addEventListener('click',openMore);
@@ -973,7 +987,7 @@ $('view').addEventListener('click',async e=>{
   if(d.pushon){pushOn();return}
   if(d.go){goTo(d.go);return}
   if(d.remdone){remDone(d.remdone);return}
-  if(d.rem){openRem(d.rem==='new'?null:d.rem);return}
+  if(d.rem){d.rem==='newbday'?openRem(null,{kind:'birthday'}):openRem(d.rem==='new'?null:d.rem);return}
   if(d.rk){remKind=d.rk;render();return}
   if(d.cost){openCost(d.cost);return}
   if(d.mr){openMr(d.mr);return}
