@@ -134,7 +134,7 @@ const nid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xx
 const hm=v=>v?String(v).slice(0,5):undefined;
 
 /* state */
-const S={me:null,isParent:false,email:'',areas:AREAS.slice(),tasks:[],events:[],shop:[],tonight:{date:today(),dinner:'',status:{}},requests:[],chores:[],choreDone:[],points:{},payouts:[],rate:10,recipes:[],meals:{},notes:[],puppy:{},msgs:[],rems:[],costs:[],loaded:false};
+const S={me:null,isParent:false,email:'',areas:AREAS.slice(),tasks:[],events:[],shop:[],tonight:{date:today(),dinner:'',status:{}},requests:[],chores:[],choreDone:[],points:{},payouts:[],rate:10,recipes:[],meals:{},notes:[],puppy:{},msgs:[],rems:[],costs:[],pay:{},loaded:false};
 let phase='loading',authMode='in',authMsg='',joinMsg='';
 let view='day',filter='All',weekWho='Everyone',openSteps=new Set(),lastDel=null;
 
@@ -174,6 +174,7 @@ async function loadData(){
   S.puppy=Object.fromEntries((await q(sb.from('puppy_ticks').select('*'))).map(x=>[x.item_id,x]));
   const [rm,co]=await Promise.all([q(sb.from('reminders').select('*').eq('active',true).order('due')),q(sb.from('costs').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}).limit(500))]);
   S.rems=rm;S.costs=co;
+  S.pay=S.isParent?Object.fromEntries((await q(sb.from('reminder_pay').select('*'))).map(x=>[x.reminder_id,x.how])):{};
   S.chores=ch;S.choreDone=cd;S.recipes=rc;S.meals=Object.fromEntries(ml.map(m=>[m.date,m]));S.notes=nt;
   const rate=st.find(x=>x.key==='points_per_dollar');S.rate=rate?+rate.value||10:10;
   await loadPoints();
@@ -472,7 +473,7 @@ $('view').addEventListener('submit',async e=>{
   if(e.target.id==='noteF'){e.preventDefault();const v=$('noteIn').value.trim();if(!v)return;const n={id:nid(),body:v.slice(0,280),by_person:S.me,created_at:new Date().toISOString()};S.notes.unshift(n);render();ins('notes',{id:n.id,body:n.body});return}
   if(e.target.id==='shopF'){e.preventDefault();const v=$('shopIn').value.trim();if(!v)return;const x={id:nid(),t:v,by:S.me,d:false};S.shop.unshift(x);render();$('shopIn').focus();ins('shopping',{id:x.id,item:v,added_by:S.me,done:false})}
 });
-async function signOut(){await sb.auth.signOut();dayAs=null;Object.assign(S,{me:null,isParent:false,tasks:[],events:[],shop:[],requests:[],chores:[],choreDone:[],points:{},recipes:[],meals:{},notes:[],puppy:{},msgs:[],rems:[],costs:[]});if(chatSub){sb.removeChannel(chatSub);chatSub=null}phase='auth';authMode='in';close();render()}
+async function signOut(){await sb.auth.signOut();dayAs=null;Object.assign(S,{me:null,isParent:false,tasks:[],events:[],shop:[],requests:[],chores:[],choreDone:[],points:{},recipes:[],meals:{},notes:[],puppy:{},msgs:[],rems:[],costs:[],pay:{}});if(chatSub){sb.removeChannel(chatSub);chatSub=null}phase='auth';authMode='in';close();render()}
 
 /* sheets */
 let cur=null,draft=null;
@@ -673,7 +674,7 @@ function remLabel(r){const n=daysTo(nextDue(r));const w=n===0?'today':n===1?'tom
 function remsFor(V){return S.rems.filter(r=>remWho(r).includes(V)&&daysTo(nextDue(r))<=Math.max(r.remind_days,0)).sort((a,b)=>nextDue(a).localeCompare(nextDue(b)))}
 function remRow(r){
   const n=daysTo(nextDue(r)),k=RK[r.kind]||RK.home;
-  const tags=[`<span class="tag ${n<0?'over':n<=3?'soon':''}">${esc(remLabel(r))}</span>`,`<span class="tag">${esc(k.l)}</span>`,r.repeat!=='none'&&r.kind!=='birthday'?`<span class="tag">${esc(REP[r.repeat])}</span>`:'',r.amount?`<span class="tag">${cash(+r.amount)}</span>`:'',r.who&&r.who.length?`<span class="tag">${esc(r.who.join(' and '))}</span>`:'',r.notes?`<span class="tag">${r.kind==='birthday'?'Gift ideas':'Notes'}</span>`:'',r.hidden_from&&r.hidden_from.length?`<span class="tag">Hidden from ${esc(r.hidden_from.join(' and '))}</span>`:''].join('');
+  const tags=[`<span class="tag ${n<0?'over':n<=3?'soon':''}">${esc(remLabel(r))}</span>`,`<span class="tag">${esc(k.l)}</span>`,r.repeat!=='none'&&r.kind!=='birthday'?`<span class="tag">${esc(REP[r.repeat])}</span>`:'',r.amount?`<span class="tag">${cash(+r.amount)}</span>`:'',r.who&&r.who.length?`<span class="tag">${esc(r.who.join(' and '))}</span>`:'',r.notes?`<span class="tag">${r.kind==='birthday'?'Gift ideas':'Notes'}</span>`:'',S.isParent&&S.pay[r.id]?'<span class="tag">How to pay</span>':'',r.hidden_from&&r.hidden_from.length?`<span class="tag">Hidden from ${esc(r.hidden_from.join(' and '))}</span>`:''].join('');
   const btn=r.kind==='birthday'?'':`<button type="button" class="ghost" data-remdone="${r.id}" style="min-width:64px">${r.kind==='expiry'?'Renewed':'Done'}</button>`;
   return `<div class="row" style="--pc:${k.c}"><button type="button" class="txt" data-rem="${r.id}" style="padding-left:14px"><span class="t">${esc(r.kind==='birthday'?r.title+'’s birthday':r.title)}</span><br>${tags}</button>${btn}</div>`;
 }
@@ -703,7 +704,7 @@ function openRem(id,opts={}){
   cur={type:'rem',id:r?r.id:null,renew:!!opts.renew};
   draft=r?JSON.parse(JSON.stringify(r)):{kind:'home',title:opts.title||'',due:ymd(addDays(new Date(),7)),repeat:'none',remind_days:7,who:S.isParent?[]:[S.me],notes:'',amount:null,hidden_from:[]};
   if(r&&r.kind==='birthday')draft.due=nextBday(r.due);
-  draft.notes=draft.notes||'';draft.who=draft.who||[];draft.hidden_from=draft.hidden_from||[];
+  draft.notes=draft.notes||'';draft.how=r?S.pay[r.id]||'':'';draft.who=draft.who||[];draft.hidden_from=draft.hidden_from||[];
   drawRem();sheet.classList.add('on');
 }
 function drawRem(){
@@ -718,11 +719,12 @@ function drawRem(){
   <label>Who gets reminded?</label>${whoChips(r.who)}<p class="hint">Leave everyone off to remind Cris and Christine.</p>
   ${r.kind==='bill'?`<label for="rmA">Amount (optional)</label><input type="number" id="rmA" min="0" max="99999" step="0.01" inputmode="decimal" value="${r.amount??''}" placeholder="e.g. 240">`:''}
   ${r.kind==='expiry'?'<p class="hint">Only the name and the date are kept here. Please don’t put ID, licence or card numbers in.</p>':`<label for="rmN">${bd?'Gift ideas':'Notes'}</label><textarea id="rmN" maxlength="1000" placeholder="${bd?'e.g. New headphones, gift card':'e.g. Who to call, what it costs'}">${esc(r.notes||'')}</textarea>`}
+  ${S.isParent&&(r.kind==='bill'||r.kind==='car')?`<label for="rmP">How to pay (only Cris and Christine see this)</label><textarea id="rmP" maxlength="500" placeholder="e.g. BPAY from the joint account, or pay in the app">${esc(r.how||'')}</textarea>${lnk(r.how||'').includes('<a ')?`<div class="note">${lnk(r.how).match(/<a [^>]*>[^<]*<\/a>/g).join('<br>')}</div>`:''}`:''}
   <label>${bd?'Keep it a surprise from':'Hide from'}</label><div class="whos" role="group">${PEOPLE.filter(p=>p.n!==S.me).map(p=>`<button type="button" class="who" style="--pc:${p.c}" data-hide="${p.n}" aria-pressed="${r.hidden_from.includes(p.n)}">${p.n}</button>`).join('')}</div>
   <p class="hint">${bd?'Whoever you pick won’t see this birthday or its gift ideas.':'Whoever you pick won’t see this reminder.'}</p>
   <div class="btns">${isNew?'':'<button type="button" class="ghost danger" id="rmDel">Delete</button>'}<button type="button" class="ghost" id="fX">Cancel</button><button class="btn">Save</button></div>`;
 }
-function readRem(){const r=draft;r.title=$('rmT').value.trim();r.due=$('rmD').value||r.due;if($('rmR'))r.repeat=$('rmR').value;r.remind_days=+$('rmW').value;if($('rmN'))r.notes=$('rmN').value.trim();if($('rmA'))r.amount=$('rmA').value===''?null:Math.max(0,Math.min(99999,+$('rmA').value));}
+function readRem(){const r=draft;r.title=$('rmT').value.trim();r.due=$('rmD').value||r.due;if($('rmR'))r.repeat=$('rmR').value;r.remind_days=+$('rmW').value;if($('rmN'))r.notes=$('rmN').value.trim();if($('rmA'))r.amount=$('rmA').value===''?null:Math.max(0,Math.min(99999,+$('rmA').value));if($('rmP'))r.how=$('rmP').value.trim().slice(0,500);}
 function remDone(id){
   const r=S.rems.find(x=>x.id===id);if(!r)return;
   if(r.kind==='expiry'){openRem(id,{renew:true});return}
@@ -738,8 +740,10 @@ function saveRem(){
   if(r.kind==='expiry'){r.notes=null;r.amount=null}
   if(r.kind!=='bill')r.amount=null;
   const row={kind:r.kind,title:r.title,due:r.due,repeat:r.repeat,remind_days:r.remind_days,who:r.who,notes:r.notes||null,amount:r.amount,hidden_from:r.hidden_from};
-  if(cur.id){const x=S.rems.find(y=>y.id===cur.id);Object.assign(x,row);upd('reminders',cur.id,row)}
-  else{const x={id:nid(),active:true,created_by:S.me,...row};S.rems.push(x);ins('reminders',{id:x.id,...row})}
+  let rid=cur.id,p;
+  if(cur.id){const x=S.rems.find(y=>y.id===cur.id);Object.assign(x,row);p=upd('reminders',cur.id,row)}
+  else{const x={id:nid(),active:true,created_by:S.me,...row};rid=x.id;S.rems.push(x);p=ins('reminders',{id:x.id,...row})}
+  if(S.isParent&&(r.kind==='bill'||r.kind==='car')&&(r.how||'')!==(S.pay[rid]||'')){const h=r.how;if(h)S.pay[rid]=h;else delete S.pay[rid];p.then(()=>saveOp(()=>q(h?sb.from('reminder_pay').upsert({reminder_id:rid,how:h}):sb.from('reminder_pay').delete().eq('reminder_id',rid))))}
   S.rems.sort((a,b)=>nextDue(a).localeCompare(nextDue(b)));close();render();
 }
 
