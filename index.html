@@ -65,7 +65,12 @@ textarea{min-height:110px;resize:vertical}
 .ghost{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:transparent;padding:0 14px;cursor:pointer;font-weight:600}
 .danger{color:#c0352a;border-color:#e8b4ae}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(8px + env(safe-area-inset-bottom))}
-nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:96px;padding:14px;border:0;border-left:5px solid var(--pc);text-align:left;font:inherit;color:inherit;cursor:pointer}
+.tile b{font-size:16px}
+.tile small{color:var(--soft);font-size:13px;line-height:1.3}
+.tile .n{margin-left:auto;align-self:flex-end;background:var(--accent);color:var(--card);border-radius:10px;padding:0 8px;font-size:12px;font-weight:700}
 .fab{position:fixed;right:max(16px,calc(50% - 304px));bottom:calc(72px + env(safe-area-inset-bottom));min-height:52px;padding:0 20px;border-radius:26px;border:0;background:var(--accent);color:#fff;font-weight:700;font-size:16px;box-shadow:0 4px 12px #0003;cursor:pointer;z-index:8}
 .pts{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin:2px 4px 0 0;background:#16a34a;color:#fff}
 .money{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -79,7 +84,7 @@ nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(
 .msg{max-width:85%;padding:8px 12px;border-radius:14px;background:var(--card);box-shadow:0 1px 2px #0000000f;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me{margin-left:auto;background:var(--accent);color:#fff}.msg.me a{color:#fff}.msgwho{font-size:12px;font-weight:600}
 .chatbar{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));background:var(--bg);padding:8px 16px;border-top:1px solid var(--line);z-index:7}.chatbar form{max-width:640px;margin:0 auto;display:flex;gap:8px}
 .mealrow .tm{width:86px;flex:none;font-size:13px;font-weight:600;color:var(--soft)}
-nav a,nav button{min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;line-height:1.15;color:var(--soft);text-decoration:none;border:0;background:transparent;cursor:pointer}
+nav a,nav button{min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11.5px;line-height:1.15;color:var(--soft);text-decoration:none;border:0;background:transparent;cursor:pointer}
 nav a[aria-current=page]{color:var(--accent);font-weight:700}
 nav button{color:var(--accent);font-weight:700}
 .sheet{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:9}
@@ -104,7 +109,7 @@ nav button{color:var(--accent);font-weight:700}
 <main id="view"></main>
 </div>
 <nav aria-label="Main"><div>
-<a href="#day" data-v="day">My day</a><a href="#week" data-v="week">Week</a><a href="#tonight" data-v="tonight">Tonight</a><a href="#jobs" data-v="jobs">Jobs</a><a href="#meals" data-v="meals">Meals</a><a href="#lists" data-v="lists">Lists</a><a href="#chat" data-v="chat">Chat</a>
+<a href="#front" data-v="front">Home</a><a href="#day" data-v="day">My day</a><a href="#week" data-v="week">Week</a><a href="#tonight" data-v="tonight">Tonight</a><a href="#jobs" data-v="jobs">Jobs</a><a href="#meals" data-v="meals">Meals</a><a href="#lists" data-v="lists">Lists</a><a href="#chat" data-v="chat">Chat</a>
 </div></nav>
 <button type="button" class="fab" id="addBtn" aria-label="Add something">+ Add</button>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh"><form class="box" id="form"></form></div>
@@ -136,7 +141,7 @@ const hm=v=>v?String(v).slice(0,5):undefined;
 /* state */
 const S={me:null,isParent:false,email:'',areas:AREAS.slice(),tasks:[],events:[],shop:[],tonight:{date:today(),dinner:'',status:{}},requests:[],chores:[],choreDone:[],points:{},payouts:[],rate:10,recipes:[],meals:{},notes:[],puppy:{},msgs:[],rems:[],costs:[],pay:{},loaded:false};
 let phase='loading',authMode='in',authMsg='',joinMsg='';
-let view='day',filter='All',weekWho='Everyone',openSteps=new Set(),lastDel=null;
+let view='front',filter='All',weekWho='Everyone',openSteps=new Set(),lastDel=null;
 
 /* database mapping */
 const fromTask=r=>({id:r.id,t:r.title,a:r.area||'Other',who:r.who||[],by:r.created_by,d:!!r.done,p:r.priority?+r.priority:undefined,due:r.due||undefined,n:r.notes||undefined,s:Array.isArray(r.subtasks)?r.subtasks:[],m:!!r.maybe,points:r.points||0,pin:!!r.pinned});
@@ -331,8 +336,8 @@ function vTonight(){
 function vLists(){
   const o=S.shop.filter(x=>!x.d),d=S.shop.filter(x=>x.d);
   return `<h2>Links</h2><div class="list"><a class="card ev" style="text-decoration:none;color:inherit" href="#puppy"><span class="dot" style="background:#16a34a" aria-hidden="true"></span><span class="ti">Puppy training<small>${pupCount()} of ${PUP_IDS.length} ticked. Everyone can tick things off.</small></span><span aria-hidden="true">›</span></a>${tile('#home','#b45309','Reminders',remTileLine())}${tile('#costs','#0e7490','Shared costs',costTileLine())}</div>
-  <h2>Noticeboard</h2><form class="addrow" id="noteF"><div style="flex:1"><label for="noteIn" style="margin-top:0">Leave a note for everyone</label><input id="noteIn" maxlength="280" placeholder="e.g. Home late tonight" autocomplete="off"></div><button class="btn">Post</button></form><div class="list" style="margin-top:10px">${S.notes.map(noteCard).join('')||'<p class="empty">No notes in the last two weeks.</p>'}</div>
-  <h2>Shopping list</h2><form class="addrow" id="shopF"><div style="flex:1"><label for="shopIn" style="margin-top:0">Add an item</label><input id="shopIn" placeholder="e.g. Bread" autocomplete="off"></div><button class="btn">Add</button></form>
+  <h2 id="sec-notes">Noticeboard</h2><form class="addrow" id="noteF"><div style="flex:1"><label for="noteIn" style="margin-top:0">Leave a note for everyone</label><input id="noteIn" maxlength="280" placeholder="e.g. Home late tonight" autocomplete="off"></div><button class="btn">Post</button></form><div class="list" style="margin-top:10px">${S.notes.map(noteCard).join('')||'<p class="empty">No notes in the last two weeks.</p>'}</div>
+  <h2 id="sec-shop">Shopping list</h2><form class="addrow" id="shopF"><div style="flex:1"><label for="shopIn" style="margin-top:0">Add an item</label><input id="shopIn" placeholder="e.g. Bread" autocomplete="off"></div><button class="btn">Add</button></form>
   <div class="list" style="margin-top:12px">${[...o,...d].map(x=>`<div class="row${x.d?' done':''}" style="--pc:var(--accent)"><button type="button" class="tick" data-shop="${x.id}" aria-label="${x.d?'Untick':'Tick off'} ${esc(x.t)}">${x.d?'✓':''}</button><span class="txt"><span class="t">${esc(x.t)}</span><br><span class="tag">${esc(x.by)}</span></span><button type="button" class="ghost" data-shopdel="${x.id}" aria-label="Remove ${esc(x.t)}">×</button></div>`).join('')||'<p class="empty">The list is empty.</p>'}</div>
   ${d.length?'<div class="btns"><button type="button" class="ghost" id="clearShop">Clear ticked items</button></div>':''}`;
 }
@@ -436,7 +441,7 @@ function pushCard(){
 }
 /* family chat */
 let chatSub=null;
-function startChat(){if(chatSub)return;chatSub=sb.channel('family-chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{const m=p.new;if(!S.msgs.some(x=>x.id===m.id)){S.msgs.push(m);if(view==='chat'){render();scrollChat()}}}).on('postgres_changes',{event:'DELETE',schema:'public',table:'messages'},p=>{S.msgs=S.msgs.filter(x=>x.id!==(p.old&&p.old.id));if(view==='chat')render()}).subscribe()}
+function startChat(){if(chatSub)return;chatSub=sb.channel('family-chat').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{const m=p.new;if(!S.msgs.some(x=>x.id===m.id)){S.msgs.push(m);if(view==='chat'){markChatSeen();render();scrollChat()}else if(view==='front')render()}}).on('postgres_changes',{event:'DELETE',schema:'public',table:'messages'},p=>{S.msgs=S.msgs.filter(x=>x.id!==(p.old&&p.old.id));if(view==='chat')render()}).subscribe()}
 const scrollChat=()=>setTimeout(()=>scrollTo(0,document.body.scrollHeight),30);
 function vChat(){
   let last='';
@@ -460,14 +465,14 @@ function render(){
     return;
   }
   b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;
-  $('title').textContent={day:dayWho()===S.me?`Hi, ${S.me}`:`${dayWho()}’s day`,week:calRange==='week'?'This week':calRange==='fortnight'?'Next two weeks':'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Shared costs',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
+  $('title').textContent={front:`Hi, ${S.me}`,day:dayWho()===S.me?'My day':`${dayWho()}’s day`,week:calRange==='week'?'This week':calRange==='fortnight'?'Next two weeks':'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Shared costs',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
   b.textContent=S.me+' ▾';b.style.setProperty('--pc',COL[S.me]);b.setAttribute('aria-label',`Signed in as ${S.me}. Account`);
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===(['puppy','home','costs'].includes(view)?'lists':view==='myjobs'?'jobs':view))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy,chat:vChat,home:vHome,costs:vCosts,myjobs:vMyJobs}[view]();
+  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy,chat:vChat,home:vHome,costs:vCosts,myjobs:vMyJobs,front:vFront}[view]();
   $('addBtn').hidden=view==='chat';
 }
 let lastView='';
-function route(){const h=location.hash.slice(1);view=['day','week','tonight','jobs','meals','lists','puppy','chat','home','costs','myjobs'].includes(h)?h:'day';render();if(view==='chat'&&lastView!=='chat')scrollChat();lastView=view}
+function route(){const h=location.hash.slice(1);view=['front','day','week','tonight','jobs','meals','lists','puppy','chat','home','costs','myjobs'].includes(h)?h:'front';if(view==='chat')markChatSeen();render();if(view==='chat'&&lastView!=='chat')scrollChat();lastView=view}
 addEventListener('hashchange',route);
 
 /* sign-in and joining */
@@ -666,6 +671,41 @@ function stage2Click(b){
   if(b.id==='mClr'){delete S.meals[cur.date];putMeal(cur.date);close();render();return true}
   if(b.id==='rDel'){const i=S.recipes.findIndex(x=>x.id===cur.id);const [r]=S.recipes.splice(i,1);Object.values(S.meals).forEach(m=>{if(m.recipe_id===r.id){m.title=m.title||r.name;m.recipe_id=null}});del('recipes',r.id);close();render();toast(`Deleted “${r.name}”`,false);return true}
   return false;
+}
+
+/* front page */
+const chatSeen=()=>localStorage.getItem('fo-chat-seen-'+S.me)||'';
+function markChatSeen(){if(!S.me)return;const last=S.msgs.length?S.msgs[S.msgs.length-1].created_at:new Date().toISOString();localStorage.setItem('fo-chat-seen-'+S.me,last>new Date().toISOString()?last:new Date().toISOString())}
+function vFront(){
+  const td=today(),me=S.me;
+  const open=S.tasks.filter(t=>t.who.includes(me)&&!t.d);
+  const jobsToday=open.filter(t=>t.pin||(t.due&&t.due<=td)).length;
+  const chores=S.chores.map(c=>[c,choreInfo(c,td)]).filter(([c,i])=>!i.hidden&&i.duty.includes(me)&&!i.doneBy.includes(me)).length;
+  const evs=allEvents().filter(e=>e.who.includes(me)&&e.date===td&&e.kind!=='due').sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+  const rems=remsFor(me);
+  const seen=chatSeen();const unread=S.msgs.filter(m=>m.by_person!==me&&(!seen||m.created_at>seen)).length;
+  const bits=[evs.length?`${evs.length} thing${evs.length>1?'s':''} booked`:'',chores?`${chores} chore${chores>1?'s':''}`:'',jobsToday?`${jobsToday} job${jobsToday>1?'s':''} due`:'',rems.length?`${rems.length} reminder${rems.length>1?'s':''} coming up`:'',unread?`${unread} new chat message${unread>1?'s':''}`:''].filter(Boolean);
+  const line=bits.length?`Today: ${bits.join(', ')}.`:'Nothing due today.';
+  const shopN=S.shop.filter(x=>!x.d).length,notesN=S.notes.filter(n=>new Date(n.created_at)>addDays(new Date(),-3)).length;
+  const bdays=S.rems.filter(r=>r.kind==='birthday').sort((a,b)=>nextDue(a).localeCompare(nextDue(b)));
+  const owe=settleUp();const meal=S.meals[td];const mealT=meal&&(meal.title||(S.recipes.find(r=>r.id===meal.recipe_id)||{}).name);
+  const T=(go,col,title,sub,n)=>`<button type="button" class="card tile" style="--pc:${col}" data-go="${go}"><b>${title}</b><small>${sub}</small>${n?`<span class="n">${n}</span>`:''}</button>`;
+  return `<p style="margin:4px 0 0">${esc(line)}</p>
+  <div class="tiles">
+  ${T('day',COL[me]||'var(--accent)','My day',evs.length?esc(`${evs[0].title}${evs[0].start?' at '+t12(evs[0].start):''}`):'Today’s plans, chores and jobs',jobsToday+chores||'')}
+  ${T('myjobs','#1d4ed8','My jobs',`${open.length} to go`)}
+  ${T('week','#0f766e','Week','Calendar, fortnight and month')}
+  ${T('tonight','#7c3aed','Tonight','Who’s home and dinner')}
+  ${T('jobs','#ca8a04','Jobs and points','Chores, bins and pocket money')}
+  ${T('meals','#16a34a','Meals',mealT?'Tonight: '+esc(mealT):'Dinner plan and recipes')}
+  ${T('lists|shop','#2563eb','Shopping list',shopN?`${shopN} item${shopN>1?'s':''}`:'Nothing on it')}
+  ${T('lists|notes','#db2777','Noticeboard',notesN?`${notesN} recent note${notesN>1?'s':''}`:'Leave a note for everyone')}
+  ${T('home','#b45309','Reminders',rems.length?esc(rems[0].kind==='birthday'?rems[0].title+'’s birthday':rems[0].title):'Car, bills, home, expiry dates',rems.length||'')}
+  ${T('home|birthday','#db2777','Birthdays',bdays.length?esc(`${bdays[0].title}, ${dayName(nextDue(bdays[0]))}`):'Birthdays and gift ideas')}
+  ${T('costs','#0e7490','Shared costs',owe.length?esc(`${owe[0].from} owes ${owe[0].to} ${cash(owe[0].amt)}`):'Everyone’s square')}
+  ${T('puppy','#16a34a','Puppy training',`${pupCount()} of ${PUP_IDS.length} ticked`)}
+  ${T('chat','#7c3aed','Family chat',unread?'New messages':'Message the family',unread||'')}
+  </div>`;
 }
 
 /* stage 3: reminders, birthdays and shared costs */
@@ -891,6 +931,7 @@ $('view').addEventListener('click',async e=>{
   if(d.mealshop){const items=[];[...Array(7)].map((_,i)=>ymd(addDays(new Date(),i))).forEach(x=>{const m=S.meals[x];const r=m&&S.recipes.find(y=>y.id===m.recipe_id);if(r)items.push(...r.ingredients)});if(!items.length){toast('Pick recipes for this week’s dinners first.',false);return}addToShop(items);return}
   if(d.notedel){const i=S.notes.findIndex(x=>x.id===d.notedel);const [n]=S.notes.splice(i,1);render();del('notes',n.id);toast('Note removed.',false);return}
   if(d.pushon){pushOn();return}
+  if(d.go){const [h,extra]=d.go.split('|');if(h==='home')remKind=extra||'all';if(h==='myjobs'||h==='day'){dayAs=null;filter='All'}location.hash='#'+h;if(extra&&h==='lists')setTimeout(()=>{const el=$('sec-'+extra);if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'})},30);return}
   if(d.remdone){remDone(d.remdone);return}
   if(d.rem){openRem(d.rem==='new'?null:d.rem);return}
   if(d.rk){remKind=d.rk;render();return}
