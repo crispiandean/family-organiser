@@ -66,7 +66,6 @@ textarea{min-height:110px;resize:vertical}
 .danger{color:#c0352a;border-color:#e8b4ae}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(8px + env(safe-area-inset-bottom))}
 nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
-.back{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px 0 10px;margin:0 0 6px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);color:var(--accent);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .morelist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .morelist button{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:inherit;font:inherit;font-weight:600;text-align:left;padding:0 12px;cursor:pointer}
 .fn{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px}
@@ -130,7 +129,7 @@ nav [aria-current=page]{color:var(--accent);font-weight:700}
 </head>
 <body>
 <div class="wrap">
-<header><div><button type="button" class="back" id="backBtn" hidden aria-label="Back to the Home page">‹ Home</button><p class="date" id="date"></p><h1 id="title">Family organiser</h1></div><button class="me" id="meBtn" type="button"></button></header>
+<header><div><p class="date" id="date"></p><h1 id="title">Family organiser</h1></div><button class="me" id="meBtn" type="button"></button></header>
 <p class="demo" id="err" role="alert" hidden></p>
 <main id="view"></main>
 </div>
@@ -503,11 +502,11 @@ function render(){
   $('date').textContent=new Date().toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'});
   const b=$('meBtn'),nav=document.querySelector('nav');
   if(phase!=='app'){
-    $('title').textContent='Family organiser';b.hidden=true;nav.hidden=true;$('addBtn').hidden=true;$('backBtn').hidden=true;
+    $('title').textContent='Family organiser';b.hidden=true;nav.hidden=true;$('addBtn').hidden=true;
     $('view').innerHTML=phase==='loading'?'<p class="empty">Loading…</p>':phase==='auth'?vAuth():phase==='join'?vJoin():vWaiting();
     return;
   }
-  b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;$('backBtn').hidden=view==='front';
+  b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;
   $('title').textContent={front:`Hi, ${S.me}`,day:dayWho()===S.me?'My day':`${dayWho()}’s day`,week:'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',shop:'Shopping list',notes:'Noticeboard',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Money requests',bdays:'Birthdays',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
   b.textContent=S.me+' ▾';b.style.setProperty('--pc',COL[S.me]);b.setAttribute('aria-label',`Signed in as ${S.me}. Account`);
   {const cv=view==='myjobs'?'day':['front','day','week','chat'].includes(view)?view:'more';document.querySelectorAll('nav [data-v]').forEach(a=>{if(a.dataset.v===cv)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
@@ -951,7 +950,6 @@ $('undo').addEventListener('click',()=>{if(!lastDel)return;const {kind,list,i,it
 function goTo(go){const [h,extra]=go.split('|');if(h==='home')remKind=extra||'all';if(h==='myjobs'||h==='day'){dayAs=null;filter='All'}if(location.hash==='#'+h)route();else location.hash='#'+h;scrollTo(0,0)}
 function openMore(){cur={type:'more'};const L=[['day','My day'],['myjobs','My jobs'],['week','Calendar'],['tonight','Tonight'],['jobs','Jobs and points'],['meals','Meals'],['shop','Shopping list'],['notes','Noticeboard'],['home','Reminders'],['bdays','Birthdays'],['costs','Money requests'],['puppy','Puppy training'],['chat','Family chat'],['front','Home page']];
   form.innerHTML=`<h3 id="sh">Go to</h3><div class="morelist">${L.map(([g,l])=>`<button type="button" data-go="${g}">${l}</button>`).join('')}</div><div class="btns"><button type="button" class="ghost" id="fX">Close</button></div>`;sheet.classList.add('on')}
-$('backBtn').addEventListener('click',()=>goTo('front'));
 $('moreBtn').addEventListener('click',openMore);
 $('meBtn').addEventListener('click',openAccount);
 $('addBtn').addEventListener('click',openAdd);
