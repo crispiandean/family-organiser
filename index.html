@@ -66,6 +66,17 @@ textarea{min-height:110px;resize:vertical}
 .danger{color:#c0352a;border-color:#e8b4ae}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(8px + env(safe-area-inset-bottom))}
 nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.fn{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px}
+.fn .hd{text-align:center;font-size:11px;color:var(--soft);padding:2px 0}
+.fn .cell{min-height:92px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:3px 2px;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.fn .cell.we{background:light-dark(#f1f2ee,#191c20)}
+.fn .cell.past{opacity:.55}
+.fn .cell.td{border:2px solid var(--accent)}
+.fn .cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+.fn .dn{font-size:12px;font-weight:700;padding:0 2px}
+.fn .chip2{display:block;font-size:10px;line-height:1.25;padding:1px 3px;border-radius:5px;background:color-mix(in srgb,var(--pc) 18%,transparent);border-left:3px solid var(--pc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn .more{font-size:10px;color:var(--soft);padding:0 3px}
+.fnwk{font-size:12px;color:var(--soft);margin:10px 0 0}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:96px;padding:14px;border:0;border-left:5px solid var(--pc);text-align:left;font:inherit;color:inherit;cursor:pointer}
 .tile b{font-size:16px}
@@ -318,7 +329,17 @@ function vWeek(){
   const tasks=S.tasks.filter(t=>t.due&&!t.d&&keep(t));
   const top=`<div class="chips" role="group" aria-label="How much to show">${[['week','Week'],['fortnight','Fortnight'],['month','Month']].map(([k,l])=>`<button type="button" class="chip" data-range="${k}" aria-pressed="${calRange===k}">${l}</button>`).join('')}</div><div class="chips" role="group" aria-label="Whose plans">${['Everyone',...PEOPLE.map(p=>p.n)].map(n=>`<button type="button" class="chip" data-ww="${n}" aria-pressed="${weekWho===n}">${n}</button>`).join('')}</div>`;
   const cp=weekWho!=='Everyone'&&lastWeekWork(weekWho).length?`<div class="btns" style="justify-content:flex-start"><button type="button" class="ghost" data-copywork="${weekWho}">Copy ${esc(weekWho)}’s work nights from last week</button></div>`:'';
-  if(calRange!=='month'){const n=calRange==='week'?7:14;const t0=new Date();return top+cp+[...Array(n)].map((_,i)=>dayBlock(ymd(addDays(t0,i)),keep,tasks)).join('')}
+  if(calRange==='week'){const t0=new Date();return top+cp+[...Array(7)].map((_,i)=>dayBlock(ymd(addDays(t0,i)),keep,tasks)).join('')}
+  if(calRange==='fortnight'){
+    const mon=parseD(weekStart(today())),days=[...Array(14)].map((_,i)=>ymd(addDays(mon,i)));
+    const sel=calDay&&days.includes(calDay)?calDay:today();
+    const items=d=>[...calEvents().filter(e=>e.date===d&&keep(e)).sort((a,b)=>(a.start||'0').localeCompare(b.start||'0')).map(e=>({t:(e.start&&e.kind!=='rem'?t12(e.start)+' ':'')+e.title,c:COL[e.who[0]]||'#888'})),...tasks.filter(t=>t.due===d).map(t=>({t:t.t,c:COL[t.who[0]]||'#888'}))];
+    const cell=d=>{const it=items(d),dw=parseD(d).getDay();const cls=['cell',dw===0||dw===6?'we':'',d<today()?'past':'',d===today()?'td':'',d===sel?'sel':''].filter(Boolean).join(' ');
+      return `<button type="button" class="${cls}" data-mday="${d}" aria-pressed="${d===sel}" aria-label="${esc(dayName(d))}, ${it.length?it.length+' thing'+(it.length>1?'s':''):'nothing on'}"><span class="dn">${+d.slice(8)}</span>${it.slice(0,3).map(x=>`<span class="chip2" style="--pc:${x.c}">${esc(x.t)}</span>`).join('')}${it.length>3?`<span class="more">+${it.length-3} more</span>`:''}</button>`};
+    const hdr=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span class="hd">${x}</span>`).join('');
+    const wk=(i,l)=>`<p class="fnwk">${l} · ${esc(dayName(days[i*7]))} to ${esc(dayName(days[i*7+6]))}</p><div class="fn">${hdr}${days.slice(i*7,i*7+7).map(cell).join('')}</div>`;
+    return top+cp+wk(0,'This week')+wk(1,'Next week')+`<p class="hint">Tap a day to see everything on it.</p>`+dayBlock(sel,keep,tasks);
+  }
   const now=new Date(),m0=new Date(now.getFullYear(),now.getMonth()+calMon,1),mLast=new Date(m0.getFullYear(),m0.getMonth()+1,0);
   const lead=(m0.getDay()+6)%7,cells=[];for(let i=0;i<lead;i++)cells.push(null);for(let d=1;d<=mLast.getDate();d++)cells.push(ymd(new Date(m0.getFullYear(),m0.getMonth(),d)));
   const sel=calDay&&calDay.slice(0,7)===ymd(m0).slice(0,7)?calDay:(calMon===0?today():ymd(m0));
@@ -466,7 +487,7 @@ function render(){
     return;
   }
   b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;
-  $('title').textContent={front:`Hi, ${S.me}`,day:dayWho()===S.me?'My day':`${dayWho()}’s day`,week:calRange==='week'?'This week':calRange==='fortnight'?'Next two weeks':'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Money requests',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
+  $('title').textContent={front:`Hi, ${S.me}`,day:dayWho()===S.me?'My day':`${dayWho()}’s day`,week:calRange==='week'?'This week':calRange==='fortnight'?'This week and next':'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Money requests',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
   b.textContent=S.me+' ▾';b.style.setProperty('--pc',COL[S.me]);b.setAttribute('aria-label',`Signed in as ${S.me}. Account`);
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===(['puppy','home','costs'].includes(view)?'lists':view==='myjobs'?'jobs':view))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy,chat:vChat,home:vHome,costs:vCosts,myjobs:vMyJobs,front:vFront}[view]();

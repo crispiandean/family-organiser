@@ -1,0 +1,128 @@
+<!doctype html><html lang="en-AU"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Family">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Family organiser</title>
+
+
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f4,#15171a);--card:light-dark(#ffffff,#1f2226);--ink:light-dark(#1f2937,#eceef1);--soft:light-dark(#4b5563,#a8afb8);--line:light-dark(#e5e7eb,#30353b);--accent:light-dark(#1d4ed8,#7ea2ff);--warm:light-dark(#fff7ed,#3a2a1a);--warmInk:light-dark(#9a3412,#ffb37a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.wrap{max-width:640px;margin:0 auto;padding:16px 16px 150px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.date{margin:0;font-size:13px;color:var(--soft)}
+h1{margin:0;font-size:30px;line-height:1.1;font-weight:700}
+h2{margin:18px 0 8px;font-size:15px;font-weight:600;color:var(--soft)}
+.me{min-height:44px;border-radius:22px;padding:0 14px;border:2px solid var(--pc);background:var(--card);color:var(--pc);font-weight:600;cursor:pointer;white-space:nowrap}
+.demo{font-size:13px;color:var(--soft);background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin:8px 0 4px}
+.card{background:var(--card);border-radius:14px;box-shadow:0 1px 2px #0000000f;padding:12px 14px}
+.list{display:flex;flex-direction:column;gap:8px}
+.ev{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;cursor:pointer}
+.ev .tm{width:58px;flex:none;font-size:13px;font-weight:600;color:var(--soft)}
+.ev .ti{flex:1}.ev small{display:block;font-size:12px;color:var(--soft)}
+.dot{width:10px;height:10px;border-radius:5px;flex:none}
+.due{background:var(--warm)}.due .tm{color:var(--warmInk)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.chip{min-height:40px;padding:0 12px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip b{font-weight:500;opacity:.65;margin-left:4px}
+.grp{font-size:13px;font-weight:600;color:var(--soft);margin:10px 2px 2px}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:6px 6px 6px 8px;box-shadow:0 1px 2px #0000000f}
+.tick{width:44px;height:44px;flex:none;border-radius:11px;border:2px solid var(--pc,var(--ink));background:transparent;cursor:pointer;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:700}
+.row.done .tick{background:var(--pc,var(--ink))}
+.txt{flex:1;border:0;background:transparent;text-align:left;cursor:pointer;padding:6px 0}
+.row.done .txt .t{text-decoration:line-through;color:var(--soft)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:0 6px;margin:2px 4px 0 0;border:1.5px solid var(--line);color:var(--soft)}
+.tag.p1{background:#e8452c;border-color:#e8452c;color:#fff}.tag.p2{background:#f5a623;border-color:#f5a623;color:#26282b}
+.tag.over{background:#e8452c;border-color:#e8452c;color:#fff}.tag.soon{border-color:#f5a623;color:var(--warmInk)}
+.steps{padding:0 8px 6px 62px;display:flex;flex-direction:column;gap:2px}
+.step{display:flex;align-items:center;gap:8px;font-size:14px;border:0;background:transparent;text-align:left;cursor:pointer;min-height:36px;padding:0}
+.step i{width:22px;height:22px;border:2px solid var(--soft);border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:13px;flex:none}
+.step.sd i{background:var(--soft);color:var(--bg)}.step.sd span{text-decoration:line-through;color:var(--soft)}
+.empty{color:var(--soft);font-size:14px;padding:6px 2px;margin:0}
+.people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pc{border-top:4px solid var(--pc);display:flex;flex-direction:column;gap:6px}
+.pc b{font-size:15px}.pc span{font-size:13px;color:var(--soft);min-height:38px}
+.st{min-height:44px;border:0;border-radius:10px;background:var(--pc);color:#fff;font-weight:600;cursor:pointer}
+label{display:block;font-size:13px;font-weight:600;color:var(--soft);margin:12px 0 4px}
+input,select,textarea{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;font-size:16px;background:var(--bg)}
+textarea{min-height:110px;resize:vertical}
+.addrow{display:flex;gap:8px;align-items:flex-end}.addrow input{flex:1}
+.btn{min-height:46px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:600;padding:0 16px;cursor:pointer}
+.ghost{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:transparent;padding:0 14px;cursor:pointer;font-weight:600}
+.danger{color:#c0352a;border-color:#e8b4ae}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(8px + env(safe-area-inset-bottom))}
+nav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.fn{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px}
+.fn .hd{text-align:center;font-size:11px;color:var(--soft);padding:2px 0}
+.fn .cell{min-height:92px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:3px 2px;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.fn .cell.we{background:light-dark(#f1f2ee,#191c20)}
+.fn .cell.past{opacity:.55}
+.fn .cell.td{border:2px solid var(--accent)}
+.fn .cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+.fn .dn{font-size:12px;font-weight:700;padding:0 2px}
+.fn .chip2{display:block;font-size:10px;line-height:1.25;padding:1px 3px;border-radius:5px;background:color-mix(in srgb,var(--pc) 18%,transparent);border-left:3px solid var(--pc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn .more{font-size:10px;color:var(--soft);padding:0 3px}
+.fnwk{font-size:12px;color:var(--soft);margin:10px 0 0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:96px;padding:14px;border:0;border-left:5px solid var(--pc);text-align:left;font:inherit;color:inherit;cursor:pointer}
+.tile b{font-size:16px}
+.tile small{color:var(--soft);font-size:13px;line-height:1.3}
+.tile .n{margin-left:auto;align-self:flex-end;background:var(--accent);color:var(--card);border-radius:10px;padding:0 8px;font-size:12px;font-weight:700}
+.fab{position:fixed;right:max(16px,calc(50% - 304px));bottom:calc(72px + env(safe-area-inset-bottom));min-height:52px;padding:0 20px;border-radius:26px;border:0;background:var(--accent);color:#fff;font-weight:700;font-size:16px;box-shadow:0 4px 12px #0003;cursor:pointer;z-index:8}
+.pts{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin:2px 4px 0 0;background:#16a34a;color:#fff}
+.money{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.money .big{font-size:24px;font-weight:700}
+.mini{font-size:12px;color:var(--soft)}
+.notecard{border-left:4px solid var(--pc,var(--accent))}
+.mealrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;cursor:pointer}
+.bar{height:8px;background:var(--line);border-radius:9px;margin:6px 0;overflow:hidden}.bar i{display:block;height:100%;background:#16a34a}
+.ptab{width:100%;border-collapse:collapse;font-size:14px}.ptab td,.ptab th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.plain{margin:0;padding-left:20px}.plain li{margin:6px 0}
+.msg{max-width:85%;padding:8px 12px;border-radius:14px;background:var(--card);box-shadow:0 1px 2px #0000000f;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me{margin-left:auto;background:var(--accent);color:#fff}.msg.me a{color:#fff}.msgwho{font-size:12px;font-weight:600}
+.chatbar{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));background:var(--bg);padding:8px 16px;border-top:1px solid var(--line);z-index:7}.chatbar form{max-width:640px;margin:0 auto;display:flex;gap:8px}
+.mealrow .tm{width:86px;flex:none;font-size:13px;font-weight:600;color:var(--soft)}
+nav a,nav button{min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11.5px;line-height:1.15;color:var(--soft);text-decoration:none;border:0;background:transparent;cursor:pointer}
+nav a[aria-current=page]{color:var(--accent);font-weight:700}
+nav button{color:var(--accent);font-weight:700}
+.sheet{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}
+.box{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
+.box h3{margin:0 0 4px;font-size:22px}
+.btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.btns .btn{flex:1}
+.whos{display:flex;flex-wrap:wrap;gap:6px}
+.who{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--pc);background:var(--card);color:var(--pc);font-weight:600;cursor:pointer}
+.who[aria-pressed=true]{background:var(--pc);color:#fff}
+.hint{font-size:13px;color:var(--soft);margin:6px 0 0}
+.erow{display:flex;gap:6px;align-items:center}.erow input{flex:1}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 14px;display:none;gap:10px;align-items:center;z-index:10;font-size:14px}
+.toast.on{display:flex}.toast button{border:0;background:transparent;color:#ffd84d;font-weight:700;min-height:40px;cursor:pointer}
+.note{white-space:pre-line;font-size:14px}.note a{color:var(--accent);overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><p class="date" id="date">Wednesday 30 December</p><h1 id="title">This week and next</h1></div><button class="me" id="meBtn" type="button" style="--pc: #1d4ed8;" aria-label="Signed in as Cris. Account">Cris ▾</button></header>
+<p class="demo" id="err" role="alert" hidden=""></p>
+<main id="view"><div class="chips" role="group" aria-label="How much to show"><button type="button" class="chip" data-range="week" aria-pressed="false">Week</button><button type="button" class="chip" data-range="fortnight" aria-pressed="true">Fortnight</button><button type="button" class="chip" data-range="month" aria-pressed="false">Month</button></div><div class="chips" role="group" aria-label="Whose plans"><button type="button" class="chip" data-ww="Everyone" aria-pressed="true">Everyone</button><button type="button" class="chip" data-ww="Cris" aria-pressed="false">Cris</button><button type="button" class="chip" data-ww="Christine" aria-pressed="false">Christine</button><button type="button" class="chip" data-ww="Jaxon" aria-pressed="false">Jaxon</button><button type="button" class="chip" data-ww="Blake" aria-pressed="false">Blake</button></div><p class="fnwk">This week · Mon, 28 Dec to Sun, 3 Jan</p><div class="fn"><span class="hd">Mon</span><span class="hd">Tue</span><span class="hd">Wed</span><span class="hd">Thu</span><span class="hd">Fri</span><span class="hd">Sat</span><span class="hd">Sun</span><button type="button" class="cell past" data-mday="2026-12-28" aria-pressed="false" aria-label="Mon, 28 Dec, nothing on"><span class="dn">28</span></button><button type="button" class="cell past" data-mday="2026-12-29" aria-pressed="false" aria-label="Tue, 29 Dec, nothing on"><span class="dn">29</span></button><button type="button" class="cell td" data-mday="2026-12-30" aria-pressed="false" aria-label="Wed, 30 Dec, 8 things"><span class="dn">30</span><span class="chip2" style="--pc:#7c3aed">Uni essay</span><span class="chip2" style="--pc:#1d4ed8">Rego</span><span class="chip2" style="--pc:#7c3aed">9:30am Dentist</span><span class="more">+5 more</span></button><button type="button" class="cell" data-mday="2026-12-31" aria-pressed="false" aria-label="Thu, 31 Dec, nothing on"><span class="dn">31</span></button><button type="button" class="cell" data-mday="2027-01-01" aria-pressed="false" aria-label="Fri, 1 Jan, nothing on"><span class="dn">1</span></button><button type="button" class="cell we" data-mday="2027-01-02" aria-pressed="false" aria-label="Sat, 2 Jan, nothing on"><span class="dn">2</span></button><button type="button" class="cell we" data-mday="2027-01-03" aria-pressed="false" aria-label="Sun, 3 Jan, 1 thing"><span class="dn">3</span><span class="chip2" style="--pc:#1d4ed8">Nan’s birthday</span></button></div><p class="fnwk">Next week · Mon, 4 Jan to Sun, 10 Jan</p><div class="fn"><span class="hd">Mon</span><span class="hd">Tue</span><span class="hd">Wed</span><span class="hd">Thu</span><span class="hd">Fri</span><span class="hd">Sat</span><span class="hd">Sun</span><button type="button" class="cell" data-mday="2027-01-04" aria-pressed="false" aria-label="Mon, 4 Jan, nothing on"><span class="dn">4</span></button><button type="button" class="cell" data-mday="2027-01-05" aria-pressed="false" aria-label="Tue, 5 Jan, nothing on"><span class="dn">5</span></button><button type="button" class="cell" data-mday="2027-01-06" aria-pressed="false" aria-label="Wed, 6 Jan, nothing on"><span class="dn">6</span></button><button type="button" class="cell sel" data-mday="2027-01-07" aria-pressed="true" aria-label="Thu, 7 Jan, nothing on"><span class="dn">7</span></button><button type="button" class="cell" data-mday="2027-01-08" aria-pressed="false" aria-label="Fri, 8 Jan, nothing on"><span class="dn">8</span></button><button type="button" class="cell we" data-mday="2027-01-09" aria-pressed="false" aria-label="Sat, 9 Jan, nothing on"><span class="dn">9</span></button><button type="button" class="cell we" data-mday="2027-01-10" aria-pressed="false" aria-label="Sun, 10 Jan, nothing on"><span class="dn">10</span></button></div><p class="hint">Tap a day to see everything on it.</p><h2>Thu, 7 Jan</h2><div class="list"><p class="empty">Nothing on</p></div></main>
+</div>
+
+<button type="button" class="fab" id="addBtn" aria-label="Add something">+ Add</button>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh"><form class="box" id="form"></form></div>
+<div class="toast" id="toast" role="status"><span id="toastT"></span><button type="button" id="undo">Undo</button></div>
+
+
+
+
+</body></html>
