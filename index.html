@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Family">
+<meta name="apple-mobile-web-app-title" content="Dean HQ">
 <meta name="theme-color" content="#1d4ed8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<title>Family organiser</title>
+<title>Dean HQ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -129,7 +129,7 @@ nav [aria-current=page]{color:var(--accent);font-weight:700}
 </head>
 <body>
 <div class="wrap">
-<header><div><p class="date" id="date"></p><h1 id="title">Family organiser</h1></div><button class="me" id="meBtn" type="button"></button></header>
+<header><div><p class="date" id="date"></p><h1 id="title">Dean HQ</h1></div><button class="me" id="meBtn" type="button"></button></header>
 <p class="demo" id="err" role="alert" hidden></p>
 <main id="view"></main>
 </div>
@@ -468,7 +468,7 @@ async function checkPush(){try{if(!pushOK()){pushState='unsupported';return}if(N
 const b64u=s=>{const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
 async function saveSub(s){const j=s.toJSON();await sb.from('push_subs').delete().eq('endpoint',j.endpoint);const r=await sb.from('push_subs').insert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});if(r.error&&!/duplicate/.test(r.error.message))throw new Error(r.error.message)}
 async function pushOn(){
-  if(!pushOK()){toast(isIOS()&&!standalone()?'On iPhone, add the organiser to your home screen first, then open it from there.':'This browser can’t show notifications.',false);return}
+  if(!pushOK()){toast(isIOS()&&!standalone()?'On iPhone, add Dean HQ to your home screen first, then open it from there.':'This browser can’t show notifications.',false);return}
   const perm=await Notification.requestPermission();
   if(perm!=='granted'){pushState=perm==='denied'?'blocked':'off';render();toast('Notifications weren’t allowed on this phone.',false);return}
   try{const key=await q(sb.rpc('push_public_key'));if(!key)throw new Error('no key yet');const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});await saveSub(s);pushState='on';render();toast('Notifications are on for this phone.',false)}
@@ -478,7 +478,7 @@ async function pushOff(){try{const reg=await navigator.serviceWorker.ready;const
 function pushCard(){
   if(pushState==='on'||pushState==='unknown')return'';
   if(pushState==='blocked')return '';
-  if(pushState==='unsupported')return isIOS()&&!standalone()?`<div class="card" style="margin-top:8px"><b>Get notifications on this iPhone</b><p class="hint">Tap the Share button, then <b>Add to Home Screen</b>. Open the organiser from your home screen and turn notifications on there. It needs iOS 16.4 or later.</p></div>`:'';
+  if(pushState==='unsupported')return isIOS()&&!standalone()?`<div class="card" style="margin-top:8px"><b>Get notifications on this iPhone</b><p class="hint">Tap the Share button, then <b>Add to Home Screen</b>. Open Dean HQ from your home screen and turn notifications on there. It needs iOS 16.4 or later.</p></div>`:'';
   return `<div class="card" style="margin-top:8px"><b>Get a ping on this phone</b><p class="hint">When a job is handed to you, a note or chat message comes in, or a chore is due that evening.</p><button type="button" class="btn" data-pushon="1" style="margin-top:8px">Turn on notifications</button></div>`;
 }
 /* family chat */
@@ -502,11 +502,12 @@ function render(){
   $('date').textContent=new Date().toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'});
   const b=$('meBtn'),nav=document.querySelector('nav');
   if(phase!=='app'){
-    $('title').textContent='Family organiser';b.hidden=true;nav.hidden=true;$('addBtn').hidden=true;
+    $('title').textContent='Dean HQ';b.hidden=true;nav.hidden=true;$('addBtn').hidden=true;
     $('view').innerHTML=phase==='loading'?'<p class="empty">Loading…</p>':phase==='auth'?vAuth():phase==='join'?vJoin():vWaiting();
     return;
   }
   b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;
+  if(view==='front')$('date').textContent='Dean HQ · '+$('date').textContent;
   $('title').textContent={front:`Hi, ${S.me}`,day:dayWho()===S.me?'My day':`${dayWho()}’s day`,week:'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',shop:'Shopping list',notes:'Noticeboard',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Money requests',bdays:'Birthdays',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
   b.textContent=S.me+' ▾';b.style.setProperty('--pc',COL[S.me]);b.setAttribute('aria-label',`Signed in as ${S.me}. Account`);
   {const cv=view==='myjobs'?'day':['front','day','week','chat'].includes(view)?view:'more';document.querySelectorAll('nav [data-v]').forEach(a=>{if(a.dataset.v===cv)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
@@ -542,7 +543,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('on
 function whoChips(sel){return `<div class="whos" role="group">${PEOPLE.map(p=>`<button type="button" class="who" style="--pc:${p.c}" data-who="${p.n}" aria-pressed="${sel.includes(p.n)}">${p.n}</button>`).join('')}</div>`}
 function openAccount(){
   cur={type:'account'};
-  form.innerHTML=`<h3 id="sh">${esc(S.me)}</h3><p class="hint">Signed in as ${esc(S.email)}${S.isParent?' · can let family members in':''}</p><label>Notifications on this phone</label><p class="hint">${{on:'On.',off:'Off.',blocked:'Blocked in this phone’s settings. Allow notifications for this site there, then come back.',unsupported:isIOS()&&!standalone()?'On iPhone, add the organiser to your home screen first (Share, then Add to Home Screen) and open it from there. Needs iOS 16.4 or later.':'This browser can’t show notifications.',unknown:'Checking…'}[pushState]}</p>${pushState==='on'?'<div class="btns"><button type="button" class="ghost" data-pushoff="1">Turn off</button></div>':pushState==='off'?'<div class="btns"><button type="button" class="btn" data-pushon="1">Turn on</button></div>':''}<div class="btns"><button type="button" class="ghost" id="fX">Close</button><button type="button" class="ghost danger" data-signout="1">Sign out</button></div>`;
+  form.innerHTML=`<h3 id="sh">${esc(S.me)}</h3><p class="hint">Signed in as ${esc(S.email)}${S.isParent?' · can let family members in':''}</p><label>Notifications on this phone</label><p class="hint">${{on:'On.',off:'Off.',blocked:'Blocked in this phone’s settings. Allow notifications for this site there, then come back.',unsupported:isIOS()&&!standalone()?'On iPhone, add Dean HQ to your home screen first (Share, then Add to Home Screen) and open it from there. Needs iOS 16.4 or later.':'This browser can’t show notifications.',unknown:'Checking…'}[pushState]}</p>${pushState==='on'?'<div class="btns"><button type="button" class="ghost" data-pushoff="1">Turn off</button></div>':pushState==='off'?'<div class="btns"><button type="button" class="btn" data-pushon="1">Turn on</button></div>':''}<div class="btns"><button type="button" class="ghost" id="fX">Close</button><button type="button" class="ghost danger" data-signout="1">Sign out</button></div>`;
   sheet.classList.add('on');
 }
 function openTask(t){
