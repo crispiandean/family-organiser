@@ -375,13 +375,14 @@ function vTonight(){
   return `<h2>Who's where tonight</h2><div class="people">${PEOPLE.map(p=>{const a=autoStatus(p.n);const s=S.tonight.status[p.n]??a.s;return `<div class="card pc" style="--pc:${p.c}"><b>${p.n}</b><span>${esc(a.d)}</span><button type="button" class="st" data-st="${p.n}" aria-label="${p.n} is ${LBL[s]}. Tap to change">${LBL[s]}</button></div>`}).join('')}</div>
   <label for="dinner">What's for dinner</label><input id="dinner" value="${esc((S.meals[today()]||{}).title||'')}" placeholder="e.g. Tacos" autocomplete="off"><p class="hint">Plan the week's dinners on the <a href="#meals">Meals</a> screen.</p>`;
 }
-function vLists(){
+function vShop(){
   const o=S.shop.filter(x=>!x.d),d=S.shop.filter(x=>x.d);
-  return `<h2>Links</h2><div class="list"><a class="card ev" style="text-decoration:none;color:inherit" href="#puppy"><span class="dot" style="background:#16a34a" aria-hidden="true"></span><span class="ti">Puppy training<small>${pupCount()} of ${PUP_IDS.length} ticked. Everyone can tick things off.</small></span><span aria-hidden="true">›</span></a>${tile('#home','#b45309','Reminders',remTileLine())}${tile('#costs','#0e7490','Money requests',costTileLine())}</div>
-  <h2 id="sec-notes">Noticeboard</h2><form class="addrow" id="noteF"><div style="flex:1"><label for="noteIn" style="margin-top:0">Leave a note for everyone</label><input id="noteIn" maxlength="280" placeholder="e.g. Home late tonight" autocomplete="off"></div><button class="btn">Post</button></form><div class="list" style="margin-top:10px">${S.notes.map(noteCard).join('')||'<p class="empty">No notes in the last two weeks.</p>'}</div>
-  <h2 id="sec-shop">Shopping list</h2><form class="addrow" id="shopF"><div style="flex:1"><label for="shopIn" style="margin-top:0">Add an item</label><input id="shopIn" placeholder="e.g. Bread" autocomplete="off"></div><button class="btn">Add</button></form>
+  return `<form class="addrow" id="shopF"><div style="flex:1"><label for="shopIn" style="margin-top:0">Add an item</label><input id="shopIn" placeholder="e.g. Bread" autocomplete="off"></div><button class="btn">Add</button></form>
   <div class="list" style="margin-top:12px">${[...o,...d].map(x=>`<div class="row${x.d?' done':''}" style="--pc:var(--accent)"><button type="button" class="tick" data-shop="${x.id}" aria-label="${x.d?'Untick':'Tick off'} ${esc(x.t)}">${x.d?'✓':''}</button><span class="txt"><span class="t">${esc(x.t)}</span><br><span class="tag">${esc(x.by)}</span></span><button type="button" class="ghost" data-shopdel="${x.id}" aria-label="Remove ${esc(x.t)}">×</button></div>`).join('')||'<p class="empty">The list is empty.</p>'}</div>
   ${d.length?'<div class="btns"><button type="button" class="ghost" id="clearShop">Clear ticked items</button></div>':''}`;
+}
+function vNotes(){
+  return `<form class="addrow" id="noteF"><div style="flex:1"><label for="noteIn" style="margin-top:0">Leave a note for everyone</label><input id="noteIn" maxlength="280" placeholder="e.g. Home late tonight" autocomplete="off"></div><button class="btn">Post</button></form><div class="list" style="margin-top:10px">${S.notes.map(noteCard).join('')||'<p class="empty">No notes in the last two weeks.</p>'}</div>`;
 }
 function vJobs(){
   const td=today(),kids=['Jaxon','Blake'];
@@ -507,14 +508,14 @@ function render(){
     return;
   }
   b.hidden=false;nav.hidden=false;$('addBtn').hidden=false;$('backBtn').hidden=view==='front';
-  $('title').textContent={front:`Hi, ${S.me}`,day:dayWho()===S.me?'My day':`${dayWho()}’s day`,week:'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',lists:'Lists',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Money requests',bdays:'Birthdays',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
+  $('title').textContent={front:`Hi, ${S.me}`,day:dayWho()===S.me?'My day':`${dayWho()}’s day`,week:'Calendar',tonight:'Tonight',jobs:'Jobs and points',meals:'Meals',shop:'Shopping list',notes:'Noticeboard',puppy:'Puppy training',chat:'Family chat',home:'Reminders',costs:'Money requests',bdays:'Birthdays',myjobs:dayWho()===S.me?'My jobs':`${dayWho()}’s jobs`}[view];
   b.textContent=S.me+' ▾';b.style.setProperty('--pc',COL[S.me]);b.setAttribute('aria-label',`Signed in as ${S.me}. Account`);
   {const cv=view==='myjobs'?'day':['front','day','week','chat'].includes(view)?view:'more';document.querySelectorAll('nav [data-v]').forEach(a=>{if(a.dataset.v===cv)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,lists:vLists,puppy:vPuppy,chat:vChat,home:vHome,costs:vCosts,myjobs:vMyJobs,front:vFront,bdays:vBdays}[view]();
+  $('view').innerHTML={day:vDay,week:vWeek,tonight:vTonight,jobs:vJobs,meals:vMeals,shop:vShop,notes:vNotes,puppy:vPuppy,chat:vChat,home:vHome,costs:vCosts,myjobs:vMyJobs,front:vFront,bdays:vBdays}[view]();
   $('addBtn').hidden=view==='chat';
 }
 let lastView='';
-function route(){const h=location.hash.slice(1);view=['front','day','week','tonight','jobs','meals','lists','puppy','chat','home','costs','myjobs','bdays'].includes(h)?h:'front';if(view==='chat')markChatSeen();render();if(view==='chat'&&lastView!=='chat')scrollChat();lastView=view}
+function route(){let h=location.hash.slice(1);if(h==='lists')h='notes';view=['front','day','week','tonight','jobs','meals','shop','notes','puppy','chat','home','costs','myjobs','bdays'].includes(h)?h:'front';if(view==='chat')markChatSeen();render();if(view==='chat'&&lastView!=='chat')scrollChat();lastView=view}
 addEventListener('hashchange',route);
 
 /* sign-in and joining */
@@ -753,8 +754,8 @@ function vFront(){
   ${T('tonight','#7c3aed','Tonight','Who’s home and dinner')}
   ${T('jobs','#ca8a04','Jobs and points','Chores, bins and pocket money')}
   ${T('meals','#16a34a','Meals',mealT?'Tonight: '+esc(mealT):'Dinner plan and recipes')}
-  ${T('lists|shop','#2563eb','Shopping list',shopN?`${shopN} item${shopN>1?'s':''}`:'Nothing on it')}
-  ${T('lists|notes','#db2777','Noticeboard',notesN?`${notesN} recent note${notesN>1?'s':''}`:'Leave a note for everyone')}
+  ${T('shop','#2563eb','Shopping list',shopN?`${shopN} item${shopN>1?'s':''}`:'Nothing on it')}
+  ${T('notes','#db2777','Noticeboard',notesN?`${notesN} recent note${notesN>1?'s':''}`:'Leave a note for everyone')}
   ${T('home','#b45309','Reminders',rems.length?esc(rems[0].kind==='birthday'?rems[0].title+'’s birthday':rems[0].title):'Car, bills, home, expiry dates',rems.length||'')}
   ${T('bdays','#db2777','Birthdays',bdays.length?esc(`${bdays[0].title}, ${dayName(nextDue(bdays[0]))}`):'Birthdays and gift ideas')}
   ${T('costs','#0e7490','Money requests',mrToMe().length?`${mrToMe().length} waiting on you`:owe.length?esc(`${owe[0].from} owes ${owe[0].to} ${cash(owe[0].amt)}`):'Nobody owes anyone',mrToMe().length||'')}
@@ -947,8 +948,8 @@ $('undo').addEventListener('click',()=>{if(!lastDel)return;const {kind,list,i,it
   else if(kind==='shop')ins('shopping',{id:it.id,item:it.t,added_by:it.by,done:it.d});
   else if(kind==='rem')upd('reminders',it.id,{active:true});
   render();$('toast').classList.remove('on')});
-function goTo(go){const [h,extra]=go.split('|');if(h==='home')remKind=extra||'all';if(h==='myjobs'||h==='day'){dayAs=null;filter='All'}if(location.hash==='#'+h)route();else location.hash='#'+h;if(extra&&h==='lists')setTimeout(()=>{const el=$('sec-'+extra);if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'})},40);else scrollTo(0,0)}
-function openMore(){cur={type:'more'};const L=[['day','My day'],['myjobs','My jobs'],['week','Calendar'],['tonight','Tonight'],['jobs','Jobs and points'],['meals','Meals'],['lists|shop','Shopping list'],['lists|notes','Noticeboard'],['home','Reminders'],['bdays','Birthdays'],['costs','Money requests'],['puppy','Puppy training'],['chat','Family chat'],['front','Home page']];
+function goTo(go){const [h,extra]=go.split('|');if(h==='home')remKind=extra||'all';if(h==='myjobs'||h==='day'){dayAs=null;filter='All'}if(location.hash==='#'+h)route();else location.hash='#'+h;scrollTo(0,0)}
+function openMore(){cur={type:'more'};const L=[['day','My day'],['myjobs','My jobs'],['week','Calendar'],['tonight','Tonight'],['jobs','Jobs and points'],['meals','Meals'],['shop','Shopping list'],['notes','Noticeboard'],['home','Reminders'],['bdays','Birthdays'],['costs','Money requests'],['puppy','Puppy training'],['chat','Family chat'],['front','Home page']];
   form.innerHTML=`<h3 id="sh">Go to</h3><div class="morelist">${L.map(([g,l])=>`<button type="button" data-go="${g}">${l}</button>`).join('')}</div><div class="btns"><button type="button" class="ghost" id="fX">Close</button></div>`;sheet.classList.add('on')}
 $('backBtn').addEventListener('click',()=>goTo('front'));
 $('moreBtn').addEventListener('click',openMore);
