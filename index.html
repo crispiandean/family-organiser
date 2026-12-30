@@ -333,7 +333,7 @@ function vWeek(){
   if(calRange==='fortnight'){
     const mon=parseD(weekStart(today())),days=[...Array(14)].map((_,i)=>ymd(addDays(mon,i)));
     const sel=calDay&&days.includes(calDay)?calDay:today();
-    const items=d=>[...calEvents().filter(e=>e.date===d&&keep(e)).sort((a,b)=>(a.start||'0').localeCompare(b.start||'0')).map(e=>({t:(e.start&&e.kind!=='rem'?t12(e.start)+' ':'')+e.title,c:COL[e.who[0]]||'#888'})),...tasks.filter(t=>t.due===d).map(t=>({t:t.t,c:COL[t.who[0]]||'#888'}))];
+    const items=d=>[...calEvents().filter(e=>e.date===d&&keep(e)).sort((a,b)=>(a.start||'0').localeCompare(b.start||'0')).map(e=>({t:e.title,c:COL[e.who[0]]||'#888'})),...tasks.filter(t=>t.due===d).map(t=>({t:t.t,c:COL[t.who[0]]||'#888'}))];
     const cell=d=>{const it=items(d),dw=parseD(d).getDay();const cls=['cell',dw===0||dw===6?'we':'',d<today()?'past':'',d===today()?'td':'',d===sel?'sel':''].filter(Boolean).join(' ');
       return `<button type="button" class="${cls}" data-mday="${d}" aria-pressed="${d===sel}" aria-label="${esc(dayName(d))}, ${it.length?it.length+' thing'+(it.length>1?'s':''):'nothing on'}"><span class="dn">${+d.slice(8)}</span>${it.slice(0,3).map(x=>`<span class="chip2" style="--pc:${x.c}">${esc(x.t)}</span>`).join('')}${it.length>3?`<span class="more">+${it.length-3} more</span>`:''}</button>`};
     const hdr=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span class="hd">${x}</span>`).join('');
