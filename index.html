@@ -207,7 +207,8 @@ async function loadData(){
   const rate=st.find(x=>x.key==='points_per_dollar');S.rate=rate?+rate.value||10:10;
   await loadPoints();
   S.requests=S.isParent?await q(sb.from('join_requests').select('*').order('created_at')):[];
-  S.areas=[...new Set([...AREAS,...S.tasks.map(x=>x.a).filter(Boolean)])];
+  let ja=[];try{ja=(await q(sb.from('job_areas').select('name').order('created_at'))).map(x=>x.name)}catch(_){}
+  S.areas=[...new Set([...AREAS,...ja,...S.tasks.map(x=>x.a).filter(Boolean)])];
   S.loaded=true;
 }
 async function boot(){
@@ -560,7 +561,7 @@ function drawTask(){
   <p class="hint">Pick someone else to hand it over. Pick two or more to share it: when one ticks it off, it's done for all.</p>
   <label for="fD">Due by</label><input type="date" id="fD" value="${esc(t.due||'')}">
   <label style="display:flex;align-items:center;gap:10px;font-weight:500"><input type="checkbox" id="fPin" style="width:22px;height:22px;min-height:0"${t.pin?' checked':''}> Pin to My day</label>
-  <label for="fA">Area</label><select id="fA">${[...new Set([...S.areas,t.a])].filter(Boolean).map(a=>`<option${a===t.a?' selected':''}>${esc(a)}</option>`).join('')}</select>
+  <label for="fA">Area</label>${areaSel('fA',t.a)}
   ${S.isParent?`<label for="fPt">Points (only parents can set these)</label><input type="number" id="fPt" min="0" max="1000" inputmode="numeric" value="${t.points||''}" placeholder="0">`:t.points?`<p class="hint">Worth ${t.points} points.</p>`:''}
   <label for="fP">Priority</label><select id="fP">${['None','High','Medium','Low'].map((x,i)=>`<option value="${i||''}"${(t.p||'')==(i||'')?' selected':''}>${x}</option>`).join('')}</select>
   <label>Steps</label><div class="list">${t.s.map((x,k)=>`<div class="erow"><button type="button" class="tick" style="--pc:var(--soft);width:40px;height:40px" data-fs="${k}" aria-label="${x.d?'Untick':'Tick'} step">${x.d?'✓':''}</button><input data-fst="${k}" value="${esc(x.t)}" aria-label="Step ${k+1}"><button type="button" class="ghost" data-fsr="${k}" aria-label="Remove step">×</button></div>`).join('')}</div>
@@ -569,7 +570,7 @@ function drawTask(){
   ${t.n&&/https:\/\//.test(t.n)?`<p class="hint">Links in notes:</p><div class="note">${lnk(t.n).match(/<a [^>]*>[^<]*<\/a>/g)?.join('<br>')||''}</div>`:''}
   <div class="btns">${isNew?'':'<button type="button" class="ghost danger" id="fDel">Delete</button>'}<button type="button" class="ghost" id="fX">Cancel</button><button class="btn">Save</button></div>`;
 }
-function readTask(){const t=draft;t.t=$('fT').value.trim();t.pin=!!($('fPin')&&$('fPin').checked);t.due=$('fD').value||undefined;t.a=$('fA').value;t.p=+$('fP').value||undefined;if($('fPt'))t.points=Math.max(0,Math.min(1000,parseInt($('fPt').value)||0));t.n=$('fN').value.trim()||undefined;document.querySelectorAll('[data-fst]').forEach(i=>{t.s[+i.dataset.fst].t=i.value});t.s=t.s.filter(x=>x.t.trim())}
+function readTask(){const t=draft;t.t=$('fT').value.trim();t.pin=!!($('fPin')&&$('fPin').checked);t.due=$('fD').value||undefined;t.a=areaVal('fA',t.a);t.p=+$('fP').value||undefined;if($('fPt'))t.points=Math.max(0,Math.min(1000,parseInt($('fPt').value)||0));t.n=$('fN').value.trim()||undefined;document.querySelectorAll('[data-fst]').forEach(i=>{t.s[+i.dataset.fst].t=i.value});t.s=t.s.filter(x=>x.t.trim())}
 function openAdd(){cur={type:'add',kind:'Job'};draft={who:[S.me]};drawAdd();sheet.classList.add('on')}
 function drawAdd(){
   const k=cur.kind,ev=k!=='Job';
@@ -579,7 +580,7 @@ function drawAdd(){
   <label>Who is it for?</label>${whoChips(draft.who)}
   <label for="aD">${k==='Job'?'Due by (optional)':'Date'}</label><input type="date" id="aD" value="${ev?today():''}">
   ${k==='Event'||k==='Work night'?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><div><label for="aS">Start</label><input type="time" id="aS" value="${k==='Work night'?'17:00':''}"></div><div><label for="aE">End</label><input type="time" id="aE"></div></div><p class="hint">For a late finish, put 11:55pm and the real time in the title.</p><label for="aR">Repeat</label><select id="aR"><option value="0">Just this date</option>${[2,3,4,6,8].map(n=>`<option value="${n}">Same day every week for ${n} weeks</option>`).join('')}</select>${k==='Work night'?'<p class="hint">Roster changes each week? Add each shift here, or copy last week’s shifts from the Week screen.</p>':''}`:''}
-  ${k==='Job'?`<label for="aA">Area</label><select id="aA">${S.areas.map(a=>`<option>${esc(a)}</option>`).join('')}</select>`:''}
+  ${k==='Job'?`<label for="aA">Area</label>${areaSel('aA')}`:''}
   <div class="btns"><button type="button" class="ghost" id="fX">Cancel</button><button class="btn">Save</button></div>`;
 }
 function openEvent(e){
@@ -593,6 +594,9 @@ function openEvent(e){
   <div class="btns"><button type="button" class="ghost danger" id="fDel">Delete</button><button type="button" class="ghost" id="fX">Cancel</button><button class="btn">Save</button></div>`;
   sheet.classList.add('on');
 }
+function areaSel(id,cur){const list=[...new Set([...S.areas,cur])].filter(Boolean);return `<select id="${id}">${list.map(a=>`<option${a===cur?' selected':''}>${esc(a)}</option>`).join('')}<option value="__new">+ Add a new area…</option></select><input id="${id}New" maxlength="30" placeholder="Name of the new area, e.g. Puppy" autocomplete="off" aria-label="Name of the new area" hidden style="margin-top:8px">`}
+function areaVal(id,fallback){const v=$(id).value;if(v!=='__new')return v;const n=($(id+'New').value||'').trim().replace(/\s+/g,' ').slice(0,30);if(!n)return fallback||'Other';const ex=S.areas.find(a=>a.toLowerCase()===n.toLowerCase());if(ex)return ex;S.areas.push(n);saveOp(()=>q(sb.from('job_areas').insert({name:n})).catch(e=>{if(!/duplicate|unique/i.test(e.message))throw e}));return n}
+form.addEventListener('change',e=>{const id=e.target.id;if(id==='fA'||id==='aA'){const box=$(id+'New');if(!box)return;box.hidden=e.target.value!=='__new';if(!box.hidden)box.focus()}});
 form.addEventListener('submit',e=>{
   e.preventDefault();if(!cur)return;
   if(stage2Submit())return;
@@ -602,7 +606,7 @@ form.addEventListener('submit',e=>{
     else{const t={...draft,id:nid(),by:S.me};S.tasks.unshift(t);ins('tasks',{id:t.id,created_by:S.me,...toTask(t)})}}
   else if(cur.type==='event'){draft.title=$('eT').value.trim();draft.date=$('eD').value||draft.date;if($('eS')){draft.start=$('eS').value||undefined;draft.end=$('eE').value||undefined;draft.allDay=!draft.start}const i=S.events.findIndex(x=>x.id===cur.id);S.events[i]=draft;upd('events',draft.id,toEvent(draft))}
   else if(cur.type==='add'){const t=$('aT').value.trim();if(!t)return;const k=cur.kind;
-    if(k==='Job'){const x={id:nid(),t,a:$('aA').value,who:draft.who,by:S.me,d:false,due:$('aD').value||undefined,s:[]};S.tasks.unshift(x);ins('tasks',{id:x.id,created_by:S.me,...toTask(x)})}
+    if(k==='Job'){const x={id:nid(),t,a:areaVal('aA'),who:draft.who,by:S.me,d:false,due:$('aD').value||undefined,s:[]};S.tasks.unshift(x);ins('tasks',{id:x.id,created_by:S.me,...toTask(x)})}
     else{const reps=Math.max(1,+($('aR')?.value||0));const d0=$('aD').value||today();const xs=[...Array(reps)].map((_,i)=>{const x={id:nid(),title:t,kind:{Event:'event','Work night':'work','Due date':'due'}[k],who:draft.who,date:ymd(addDays(parseD(d0),7*i)),start:$('aS')?.value||undefined,end:$('aE')?.value||undefined};x.allDay=!x.start&&x.kind!=='due';return x});S.events.push(...xs);saveOp(()=>q(sb.from('events').insert(xs.map(x=>({id:x.id,created_by:S.me,...toEvent(x)})))))}
     toast(`Added “${t}”${draft.who.includes(S.me)&&draft.who.length===1?'':' for '+draft.who.join(' and ')}.`,false)}
   close();render();
