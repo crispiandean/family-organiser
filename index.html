@@ -207,6 +207,7 @@ async function loadData(){
   const rate=st.find(x=>x.key==='points_per_dollar');S.rate=rate?+rate.value||10:10;
   await loadPoints();
   S.requests=S.isParent?await q(sb.from('join_requests').select('*').order('created_at')):[];
+  S.favs={};try{(await q(sb.from('fav_meals').select('person,meal'))).forEach(x=>S.favs[x.person]=x.meal)}catch(_){}
   let ja=[];try{ja=(await q(sb.from('job_areas').select('name').order('created_at'))).map(x=>x.name)}catch(_){}
   S.areas=[...new Set([...AREAS,...ja,...S.tasks.map(x=>x.a).filter(Boolean)])];
   S.loaded=true;
@@ -496,6 +497,8 @@ function vMeals(){
   const rName=id=>(S.recipes.find(r=>r.id===id)||{}).name;
   return `<h2>Dinners this week</h2><div class="list">${days.map(d=>{const m=S.meals[d];const ti=m&&(m.title||rName(m.recipe_id));return `<button type="button" class="card mealrow" data-meal="${d}"><span class="tm">${d===today()?'Tonight':esc(dayName(d))}</span><span class="ti">${ti?esc(ti):'<span class="empty">Not planned</span>'}</span></button>`}).join('')}</div>
   <div class="btns"><button type="button" class="ghost" data-mealshop="1">Add this week's ingredients to the shopping list</button></div>
+  <h2>Favourite meals</h2><div class="list">${PEOPLE.map(({n,c})=>{const f=(S.favs||{})[n],can=n===S.me||S.isParent;const inner=`<span class="dot" style="background:${c}" aria-hidden="true"></span><span class="ti">${esc(n)}<small>${f?esc(f):(can?'Tap to add a favourite':'Not set yet')}</small></span>`;return can?`<button type="button" class="card ev" data-fav="${n}" aria-label="${esc(n)}'s favourite meal: ${f?esc(f):'not set'}. Change">${inner}</button>`:`<div class="card ev">${inner}</div>`}).join('')}</div>
+  <p class="hint">When you plan a dinner, tap someone's favourite to put it on that night.</p>
   <h2>Recipe box</h2><div class="list">${S.recipes.map(r=>`<button type="button" class="card ev" data-recipe="${r.id}"><span class="ti">${esc(r.name)}<small>${r.ingredients.length} ingredients</small></span></button>`).join('')||'<p class="empty">No recipes yet. Add the family favourites.</p>'}</div>
   <div class="btns"><button type="button" class="ghost" data-recipe="new">+ Add a recipe</button></div>`;
 }
@@ -533,7 +536,7 @@ $('view').addEventListener('submit',async e=>{
   if(e.target.id==='noteF'){e.preventDefault();const v=$('noteIn').value.trim();if(!v)return;const n={id:nid(),body:v.slice(0,280),by_person:S.me,created_at:new Date().toISOString()};S.notes.unshift(n);render();ins('notes',{id:n.id,body:n.body});return}
   if(e.target.id==='shopF'){e.preventDefault();const v=$('shopIn').value.trim();if(!v)return;const x={id:nid(),t:v,by:S.me,d:false};S.shop.unshift(x);render();$('shopIn').focus();ins('shopping',{id:x.id,item:v,added_by:S.me,done:false})}
 });
-async function signOut(){await sb.auth.signOut();dayAs=null;Object.assign(S,{me:null,isParent:false,tasks:[],events:[],shop:[],requests:[],chores:[],choreDone:[],points:{},recipes:[],meals:{},notes:[],puppy:{},msgs:[],rems:[],mr:[],pay:{}});if(chatSub){sb.removeChannel(chatSub);chatSub=null}phase='auth';authMode='in';close();render()}
+async function signOut(){await sb.auth.signOut();dayAs=null;Object.assign(S,{me:null,isParent:false,tasks:[],events:[],shop:[],requests:[],chores:[],choreDone:[],points:{},recipes:[],meals:{},notes:[],puppy:{},msgs:[],rems:[],mr:[],pay:{},favs:{}});if(chatSub){sb.removeChannel(chatSub);chatSub=null}phase='auth';authMode='in';close();render()}
 
 /* sheets */
 let cur=null,draft=null;
@@ -670,6 +673,8 @@ function openRate(){
   form.innerHTML=`<h3 id="sh">Points value</h3><label for="rI">Points for each $1</label><input type="number" id="rI" min="1" max="1000" inputmode="numeric" value="${S.rate}"><div class="btns"><button type="button" class="ghost" id="fX">Cancel</button><button class="btn">Save</button></div>`;
   sheet.classList.add('on');
 }
+function openFav(p){if(!(p===S.me||S.isParent))return;cur={type:'fav',person:p};const f=(S.favs||{})[p]||'';
+  form.innerHTML=`<h3 id="sh">${p===S.me?'Your':esc(p)+'’s'} favourite meal</h3><label for="fvT">Favourite meal</label><input id="fvT" maxlength="80" value="${esc(f)}" placeholder="e.g. Spag bol" autocomplete="off"><p class="hint">Everyone in the family can see it. Leave it empty and save to clear it.</p><div class="btns"><button type="button" class="ghost" id="fX">Cancel</button><button class="btn">Save</button></div>`;sheet.classList.add('on')}
 function openMeal(d){
   const m=S.meals[d]||{};cur={type:'meal',date:d};draft={title:m.title||'',recipe_id:m.recipe_id||null};
   drawMeal();sheet.classList.add('on');
@@ -678,6 +683,7 @@ function drawMeal(){
   const d=cur.date,r=S.recipes.find(x=>x.id===draft.recipe_id);
   form.innerHTML=`<h3 id="sh">Dinner, ${d===today()?'tonight':esc(dayName(d))}</h3>
   <label for="mT">What's for dinner</label><input id="mT" value="${esc(draft.title||(r?r.name:''))}" placeholder="e.g. Tacos" autocomplete="off">
+  ${Object.keys(S.favs||{}).length?`<label>Someone's favourite</label><div class="chips">${PEOPLE.filter(x=>(S.favs||{})[x.n]).map(x=>`<button type="button" class="chip" data-pickfav="${x.n}" aria-pressed="${(draft.title||'').toLowerCase()===S.favs[x.n].toLowerCase()}">${esc(x.n)}: ${esc(S.favs[x.n])}</button>`).join('')}</div>`:''}
   ${S.recipes.length?`<label>Or pick from the recipe box</label><div class="chips">${S.recipes.map(x=>`<button type="button" class="chip" data-pickrec="${x.id}" aria-pressed="${draft.recipe_id===x.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
   ${r&&r.ingredients.length?`<p class="hint">${esc(r.ingredients.join(', '))}</p><div class="btns"><button type="button" class="ghost" id="mShop">Add these to the shopping list</button></div>`:''}
   <div class="btns">${S.meals[d]?'<button type="button" class="ghost danger" id="mClr">Clear</button>':''}<button type="button" class="ghost" id="fX">Cancel</button><button class="btn">Save</button></div>`;
@@ -704,6 +710,7 @@ function stage2Submit(){
   if(cur.type==='chore'){saveChore();return true}
   if(cur.type==='payout'){const {person,pts}=cur;const amt=+(pts/(S.rate||10)).toFixed(2);close();saveOp(()=>q(sb.from('payouts').insert({person,points:pts,amount:amt,paid_by:S.me}))).then(loadPoints).then(render);toast(`Recorded ${money(pts)} paid to ${person}.`,false);return true}
   if(cur.type==='rate'){const v=Math.max(1,Math.min(1000,parseInt($('rI').value)||10));S.rate=v;close();render();saveOp(()=>q(sb.from('settings').update({value:v}).eq('key','points_per_dollar')));return true}
+  if(cur.type==='fav'){const p=cur.person,v=$('fvT').value.trim().slice(0,80),had=S.favs[p]!=null;if(!v){if(had){delete S.favs[p];saveOp(()=>q(sb.from('fav_meals').delete().eq('person',p)))}}else{S.favs[p]=v;saveOp(()=>q(had?sb.from('fav_meals').update({meal:v}).eq('person',p):sb.from('fav_meals').insert({person:p,meal:v})))}close();render();return true}
   if(cur.type==='meal'){const d=cur.date;const ti=$('mT').value.trim();const r=S.recipes.find(x=>x.id===draft.recipe_id);S.meals[d]={date:d,title:ti&&(!r||ti!==r.name)?ti:(r?null:ti),recipe_id:r&&(!ti||ti===r.name)?r.id:null};if(!S.meals[d].title&&!S.meals[d].recipe_id)delete S.meals[d];putMeal(d);close();render();return true}
   if(cur.type==='recipe'){const name=$('rN').value.trim();if(!name)return true;const row={name,ingredients:$('rG').value.split('\n').map(s=>s.trim()).filter(Boolean),notes:$('rT').value.trim()||null};
     if(cur.id){const r=S.recipes.find(x=>x.id===cur.id);Object.assign(r,row);upd('recipes',cur.id,row)}else{const x={id:nid(),...row};S.recipes.push(x);S.recipes.sort((a,b)=>a.name.localeCompare(b.name));ins('recipes',{id:x.id,created_by:S.me,...row})}
@@ -714,6 +721,7 @@ function stage2Click(b){
   if(stage3Click(b))return true;
   if(b.dataset.rot){readChore();const n=b.dataset.rot;draft.rotation=draft.rotation.includes(n)?draft.rotation.filter(x=>x!==n):[...draft.rotation,n];drawChore();return true}
   if(b.id==='cDel'){const i=S.chores.findIndex(x=>x.id===cur.id);const [c]=S.chores.splice(i,1);upd('chores',c.id,{active:false});close();render();toast(`Deleted “${c.title}”`,false);return true}
+  if(b.dataset.pickfav){const f=S.favs[b.dataset.pickfav];const r=S.recipes.find(x=>x.name.toLowerCase()===f.toLowerCase());draft.title=r?r.name:f;draft.recipe_id=r?r.id:null;drawMeal();return true}
   if(b.dataset.pickrec){draft.title=$('mT').value.trim();const r=S.recipes.find(x=>x.id===b.dataset.pickrec);draft.recipe_id=draft.recipe_id===r.id?null:r.id;if(draft.recipe_id)draft.title=r.name;drawMeal();return true}
   if(b.id==='mShop'){const r=S.recipes.find(x=>x.id===draft.recipe_id);if(r)addToShop(r.ingredients);return true}
   if(b.id==='mClr'){delete S.meals[cur.date];putMeal(cur.date);close();render();return true}
@@ -985,6 +993,7 @@ $('view').addEventListener('click',async e=>{
   if(d.payout){openPayout(d.payout);return}
   if(d.rate){openRate();return}
   if(d.meal){openMeal(d.meal);return}
+  if(d.fav){openFav(d.fav);return}
   if(d.recipe){openRecipe(d.recipe);return}
   if(d.mealshop){const items=[];[...Array(7)].map((_,i)=>ymd(addDays(new Date(),i))).forEach(x=>{const m=S.meals[x];const r=m&&S.recipes.find(y=>y.id===m.recipe_id);if(r)items.push(...r.ingredients)});if(!items.length){toast('Pick recipes for this week’s dinners first.',false);return}addToShop(items);return}
   if(d.notedel){const i=S.notes.findIndex(x=>x.id===d.notedel);const [n]=S.notes.splice(i,1);render();del('notes',n.id);toast('Note removed.',false);return}
